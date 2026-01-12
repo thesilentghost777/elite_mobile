@@ -13,6 +13,7 @@ import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Button, Card, AlertModal } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
 import { useWalletStore } from '../../store/walletStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface PackDetailsScreenProps {
   navigation: any;
@@ -92,7 +93,8 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight, COLORS.secondary]}
         style={styles.header}
@@ -246,7 +248,8 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
     }
   }}
 />
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

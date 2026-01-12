@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Card } from '../../components';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface FAQScreenProps {
   navigation: any;
@@ -131,7 +132,8 @@ export const FAQScreen: React.FC<FAQScreenProps> = ({ navigation }) => {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -237,7 +239,8 @@ export const FAQScreen: React.FC<FAQScreenProps> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </View>
+   </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

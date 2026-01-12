@@ -34,6 +34,43 @@ class ApiService {
     );
   }
 
+  // ============ WALLET & PAYMENT ============
+  
+  async getBalance() {
+    return this.api.get('/wallet/balance');
+  }
+
+  /**
+   * Initier un dépôt via MoneyFusion
+   * Retourne l'URL de paiement à ouvrir dans une WebView
+   */
+  async initiateDeposit(montant_fcfa: number) {
+    return this.api.post('/payment/initiate-deposit', { montant_fcfa });
+  }
+
+  /**
+   * Vérifier le statut d'un paiement
+   */
+  async checkPaymentStatus(payment_token: string) {
+    return this.api.post('/payment/check-status', { payment_token });
+  }
+
+  async useCashCode(code: string) {
+    return this.api.post('/wallet/use-cash-code', { code });
+  }
+
+  async findUser(telephone: string) {
+    return this.api.post('/wallet/find-user', { telephone });
+  }
+
+  async transfer(telephone: string, points: number, motif?: string) {
+    return this.api.post('/wallet/transfer', { telephone, points, motif });
+  }
+
+  async getTransactions(params?: { type?: string; page?: number }) {
+    return this.api.get('/wallet/transactions', { params });
+  }
+
   // ============ AUTH ============
   async register(data: {
     nom: string;
@@ -168,7 +205,6 @@ class ApiService {
     return this.api.get(`/chapters/${chapterId}/quiz`);
   }
 
-  // ✅ AJOUT: Nouvelle méthode pour récupérer les infos du quiz
   async getChapterQuizInfo(chapterId: number) {
     return this.api.get(`/chapters/${chapterId}/quiz-info`);
   }
@@ -179,31 +215,6 @@ class ApiService {
 
   async unlockChapterByReferral(chapterId: number) {
     return this.api.post(`/chapters/${chapterId}/unlock-by-referral`);
-  }
-
-  // ============ WALLET ============
-  async getBalance() {
-    return this.api.get('/wallet/balance');
-  }
-
-  async deposit(montant_fcfa: number) {
-    return this.api.post('/wallet/deposit', { montant_fcfa });
-  }
-
-  async useCashCode(code: string) {
-    return this.api.post('/wallet/use-cash-code', { code });
-  }
-
-  async findUser(telephone: string) {
-    return this.api.post('/wallet/find-user', { telephone });
-  }
-
-  async transfer(telephone: string, points: number, motif?: string) {
-    return this.api.post('/wallet/transfer', { telephone, points, motif });
-  }
-
-  async getTransactions(params?: { type?: string; page?: number }) {
-    return this.api.get('/wallet/transactions', { params });
   }
 
   // ============ REFERRAL ============

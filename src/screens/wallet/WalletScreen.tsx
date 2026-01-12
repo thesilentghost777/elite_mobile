@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Card } from '../../components';
 import { useWalletStore } from '../../store/walletStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface WalletScreenProps {
   navigation: any;
@@ -55,7 +56,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ navigation }) => {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -148,14 +150,14 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({ navigation }) => {
                   styles.transactionAmount,
                   { color: getTransactionColor(transaction.type) }
                 ]}>
-                  {transaction.points > 0 ? '+' : ''}{transaction.points} pts
-                </Text>
+{Number(transaction.points) > 0 ? '+' : ''}{transaction.points} pts                </Text>
               </Card>
             ))
           )}
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

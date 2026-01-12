@@ -11,14 +11,15 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Modal, // ✅ Importé de react-native au lieu de components
+  Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { Button, Card } from '../../components'; // ✅ Modal retiré de l'import
+import { Button, Card } from '../../components';
 import { useAuthStore } from '../../store/authStore';
 import { api } from '../../services/api';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface ProfileScreenProps {
   navigation: any;
@@ -258,268 +259,273 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={[COLORS.primary, COLORS.primaryLight]}
-        style={styles.header}
-      >
-        <Text style={styles.headerTitle}>Mon Profil</Text>
-      </LinearGradient>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container}>
+        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+          {/* Header scrollable */}
+          <LinearGradient
+            colors={[COLORS.primary, COLORS.primaryLight]}
+            style={styles.header}
+          >
+            <Text style={styles.headerTitle}>Mon Profil</Text>
+          </LinearGradient>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Profile Card */}
-        <Card style={styles.profileCard}>
-          <View style={styles.avatarContainer}>
-            <LinearGradient
-              colors={[COLORS.primary, COLORS.secondary]}
-              style={styles.avatar}
-            >
-              <Text style={styles.avatarText}>
-                {user?.prenom?.charAt(0) || ''}{user?.nom?.charAt(0) || ''}
-              </Text>
-            </LinearGradient>
+          <View style={styles.content}>
+            {/* Profile Card */}
+            <Card style={styles.profileCard}>
+              <View style={styles.avatarContainer}>
+                <LinearGradient
+                  colors={[COLORS.primary, COLORS.secondary]}
+                  style={styles.avatar}
+                >
+                  <Text style={styles.avatarText}>
+                    {user?.prenom?.charAt(0) || ''}{user?.nom?.charAt(0) || ''}
+                  </Text>
+                </LinearGradient>
 
-            {/* Bouton édition */}
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={handleOpenEditModal}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="pencil" size={18} color={COLORS.white} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.userName}>{user?.prenom} {user?.nom}</Text>
-          <Text style={styles.userPhone}>{user?.telephone}</Text>
-          {user?.email && (
-            <Text style={styles.userEmail}>{user.email}</Text>
-          )}
-
-          <View style={styles.userInfo}>
-            <View style={styles.infoItem}>
-              <Ionicons name="school-outline" size={16} color={COLORS.gray500} />
-              <Text style={styles.infoText}>{user?.dernier_diplome}</Text>
-            </View>
-            <View style={styles.infoItem}>
-              <Ionicons name="location-outline" size={16} color={COLORS.gray500} />
-              <Text style={styles.infoText}>{user?.ville}</Text>
-            </View>
-          </View>
-
-          {/* Profil de carrière et parcours */}
-          {user?.profile_chosen && (
-            <View style={styles.careerSection}>
-              <View style={styles.careerDivider} />
-              {loadingProfile ? (
-                <ActivityIndicator size="small" color={COLORS.primary} />
-              ) : careerProfile ? (
-                <View style={styles.careerInfo}>
-                  <View style={styles.careerItem}>
-                    <View style={[styles.careerIcon, { backgroundColor: `${COLORS.secondary}15` }]}>
-                      <Ionicons name="briefcase" size={18} color={COLORS.secondary} />
-                    </View>
-                    <View style={styles.careerTextContainer}>
-                      <Text style={styles.careerLabel}>Profil de carrière</Text>
-                      <Text style={styles.careerValue}>{careerProfile.nom}</Text>
-                      <Text style={styles.careerSecteur}>{careerProfile.secteur}</Text>
-                    </View>
-                  </View>
-
-                  {user?.parcours_mode && (
-                    <View style={styles.careerItem}>
-                      <View style={[styles.careerIcon, { backgroundColor: `${COLORS.info}15` }]}>
-                        <Ionicons
-                          name={getPathIcon(user.parcours_mode) as any}
-                          size={18}
-                          color={COLORS.info}
-                        />
-                      </View>
-                      <View style={styles.careerTextContainer}>
-                        <Text style={styles.careerLabel}>Mode de formation</Text>
-                        <Text style={styles.careerValue}>
-                          {getPathLabel(user.parcours_mode)}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-                </View>
-              ) : (
-                <Text style={styles.noCareerText}>Aucun profil chargé</Text>
-              )}
-            </View>
-          )}
-
-          {/* Points Balance */}
-          <View style={styles.pointsContainer}>
-            <Ionicons name="wallet-outline" size={20} color={COLORS.primary} />
-            <Text style={styles.pointsLabel}>Solde : </Text>
-            <Text style={styles.pointsValue}>{user?.solde_points || 0} points</Text>
-          </View>
-        </Card>
-
-        {/* Menu Items */}
-        <View style={styles.menuContainer}>
-          {menuItems.map((item, index) => (
-            <TouchableOpacity
-              key={index}
-              style={[
-                styles.menuItem,
-                index === menuItems.length - 1 && styles.lastMenuItem,
-              ]}
-              onPress={() => navigation.navigate(item.screen)}
-            >
-              <View style={[styles.menuIcon, { backgroundColor: `${item.color}15` }]}>
-                <Ionicons name={item.icon as any} size={22} color={item.color} />
+                {/* Bouton édition */}
+                <TouchableOpacity
+                  style={styles.editButton}
+                  onPress={handleOpenEditModal}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="pencil" size={18} color={COLORS.white} />
+                </TouchableOpacity>
               </View>
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <Ionicons name="chevron-forward" size={20} color={COLORS.gray400} />
-            </TouchableOpacity>
-          ))}
-        </View>
 
-        {/* Logout Button */}
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={22} color={COLORS.error} />
-          <Text style={styles.logoutText}>Déconnexion</Text>
-        </TouchableOpacity>
+              <Text style={styles.userName}>{user?.prenom} {user?.nom}</Text>
+              <Text style={styles.userPhone}>{user?.telephone}</Text>
+              {user?.email && (
+                <Text style={styles.userEmail}>{user.email}</Text>
+              )}
 
-        {/* Powered By */}
-        <TouchableOpacity style={styles.poweredBy} onPress={openTF237Site}>
-          <Text style={styles.poweredByText}>Powered by </Text>
-          <Text style={styles.poweredByBrand}>TFS237</Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      {/* ✅ Edit Profile Modal - Utilise le Modal natif de React Native */}
-      <Modal
-        visible={showEditModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={handleCloseModal}
-      >
-        <View style={styles.modalWrapper}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Modifier le profil</Text>
-              <TouchableOpacity
-                onPress={handleCloseModal}
-                style={styles.closeButton}
-                disabled={isLoading}
-              >
-                <Ionicons name="close" size={24} color={COLORS.gray600} />
-              </TouchableOpacity>
-            </View>
-
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={styles.keyboardView}
-              keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
-            >
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.modalContent}
-                keyboardShouldPersistTaps="handled"
-                bounces={false}
-              >
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Prénom *</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={editData.prenom}
-                    onChangeText={(text) => setEditData({ ...editData, prenom: text })}
-                    placeholder="Prénom"
-                    editable={!isLoading}
-                    placeholderTextColor={COLORS.gray400}
-                  />
+              <View style={styles.userInfo}>
+                <View style={styles.infoItem}>
+                  <Ionicons name="school-outline" size={16} color={COLORS.gray500} />
+                  <Text style={styles.infoText}>{user?.dernier_diplome}</Text>
                 </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Nom *</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={editData.nom}
-                    onChangeText={(text) => setEditData({ ...editData, nom: text })}
-                    placeholder="Nom"
-                    editable={!isLoading}
-                    placeholderTextColor={COLORS.gray400}
-                  />
+                <View style={styles.infoItem}>
+                  <Ionicons name="location-outline" size={16} color={COLORS.gray500} />
+                  <Text style={styles.infoText}>{user?.ville}</Text>
                 </View>
+              </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Email (optionnel)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={editData.email}
-                    onChangeText={(text) => setEditData({ ...editData, email: text })}
-                    placeholder="exemple@email.com"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    editable={!isLoading}
-                    placeholderTextColor={COLORS.gray400}
-                  />
-                </View>
+              {/* Profil de carrière et parcours */}
+              {user?.profile_chosen && (
+                <View style={styles.careerSection}>
+                  <View style={styles.careerDivider} />
+                  {loadingProfile ? (
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                  ) : careerProfile ? (
+                    <View style={styles.careerInfo}>
+                      <View style={styles.careerItem}>
+                        <View style={[styles.careerIcon, { backgroundColor: `${COLORS.secondary}15` }]}>
+                          <Ionicons name="briefcase" size={18} color={COLORS.secondary} />
+                        </View>
+                        <View style={styles.careerTextContainer}>
+                          <Text style={styles.careerLabel}>Profil de carrière</Text>
+                          <Text style={styles.careerValue}>{careerProfile.nom}</Text>
+                          <Text style={styles.careerSecteur}>{careerProfile.secteur}</Text>
+                        </View>
+                      </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Ville *</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={editData.ville}
-                    onChangeText={(text) => setEditData({ ...editData, ville: text })}
-                    placeholder="Ville"
-                    editable={!isLoading}
-                    placeholderTextColor={COLORS.gray400}
-                  />
-                </View>
-
-                <View style={styles.passwordSection}>
-                  <Text style={styles.sectionTitle}>Changer le mot de passe (optionnel)</Text>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Nouveau mot de passe</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={editData.password}
-                      onChangeText={(text) => setEditData({ ...editData, password: text })}
-                      placeholder="Minimum 6 caractères"
-                      secureTextEntry
-                      editable={!isLoading}
-                      placeholderTextColor={COLORS.gray400}
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Confirmer le mot de passe</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={editData.password_confirmation}
-                      onChangeText={(text) => setEditData({ ...editData, password_confirmation: text })}
-                      placeholder="Confirmer le mot de passe"
-                      secureTextEntry
-                      editable={!isLoading}
-                      placeholderTextColor={COLORS.gray400}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.modalButtons}>
-                  <Button
-                    title={isLoading ? 'Enregistrement...' : 'Enregistrer'}
-                    onPress={handleSaveProfile}
-                    disabled={isLoading}
-                  />
-                  {isLoading && (
-                    <ActivityIndicator
-                      size="small"
-                      color={COLORS.primary}
-                      style={styles.loader}
-                    />
+                      {user?.parcours_mode && (
+                        <View style={styles.careerItem}>
+                          <View style={[styles.careerIcon, { backgroundColor: `${COLORS.info}15` }]}>
+                            <Ionicons
+                              name={getPathIcon(user.parcours_mode) as any}
+                              size={18}
+                              color={COLORS.info}
+                            />
+                          </View>
+                          <View style={styles.careerTextContainer}>
+                            <Text style={styles.careerLabel}>Mode de formation</Text>
+                            <Text style={styles.careerValue}>
+                              {getPathLabel(user.parcours_mode)}
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+                    </View>
+                  ) : (
+                    <Text style={styles.noCareerText}>Aucun profil chargé</Text>
                   )}
                 </View>
-              </ScrollView>
-            </KeyboardAvoidingView>
+              )}
+
+              {/* Points Balance */}
+              <View style={styles.pointsContainer}>
+                <Ionicons name="wallet-outline" size={20} color={COLORS.primary} />
+                <Text style={styles.pointsLabel}>Solde : </Text>
+                <Text style={styles.pointsValue}>{user?.solde_points || 0} points</Text>
+              </View>
+            </Card>
+
+            {/* Menu Items */}
+            <View style={styles.menuContainer}>
+              {menuItems.map((item, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.menuItem,
+                    index === menuItems.length - 1 && styles.lastMenuItem,
+                  ]}
+                  onPress={() => navigation.navigate(item.screen)}
+                >
+                  <View style={[styles.menuIcon, { backgroundColor: `${item.color}15` }]}>
+                    <Ionicons name={item.icon as any} size={22} color={item.color} />
+                  </View>
+                  <Text style={styles.menuLabel}>{item.label}</Text>
+                  <Ionicons name="chevron-forward" size={20} color={COLORS.gray400} />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Logout Button */}
+            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+              <Ionicons name="log-out-outline" size={22} color={COLORS.error} />
+              <Text style={styles.logoutText}>Déconnexion</Text>
+            </TouchableOpacity>
+
+            {/* Powered By */}
+            <TouchableOpacity style={styles.poweredBy} onPress={openTF237Site}>
+              <Text style={styles.poweredByText}>Powered by </Text>
+              <Text style={styles.poweredByBrand}>TFS237</Text>
+            </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
-    </View>
+        </ScrollView>
+
+        {/* Edit Profile Modal */}
+        <Modal
+          visible={showEditModal}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={handleCloseModal}
+        >
+          <View style={styles.modalWrapper}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Modifier le profil</Text>
+                <TouchableOpacity
+                  onPress={handleCloseModal}
+                  style={styles.closeButton}
+                  disabled={isLoading}
+                >
+                  <Ionicons name="close" size={24} color={COLORS.gray600} />
+                </TouchableOpacity>
+              </View>
+
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={styles.keyboardView}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+              >
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.modalContent}
+                  keyboardShouldPersistTaps="handled"
+                  bounces={false}
+                >
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Prénom *</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={editData.prenom}
+                      onChangeText={(text) => setEditData({ ...editData, prenom: text })}
+                      placeholder="Prénom"
+                      editable={!isLoading}
+                      placeholderTextColor={COLORS.gray400}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Nom *</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={editData.nom}
+                      onChangeText={(text) => setEditData({ ...editData, nom: text })}
+                      placeholder="Nom"
+                      editable={!isLoading}
+                      placeholderTextColor={COLORS.gray400}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Email (optionnel)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={editData.email}
+                      onChangeText={(text) => setEditData({ ...editData, email: text })}
+                      placeholder="exemple@email.com"
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      editable={!isLoading}
+                      placeholderTextColor={COLORS.gray400}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Ville *</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={editData.ville}
+                      onChangeText={(text) => setEditData({ ...editData, ville: text })}
+                      placeholder="Ville"
+                      editable={!isLoading}
+                      placeholderTextColor={COLORS.gray400}
+                    />
+                  </View>
+
+                  <View style={styles.passwordSection}>
+                    <Text style={styles.sectionTitle}>Changer le mot de passe (optionnel)</Text>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Nouveau mot de passe</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={editData.password}
+                        onChangeText={(text) => setEditData({ ...editData, password: text })}
+                        placeholder="Minimum 6 caractères"
+                        secureTextEntry
+                        editable={!isLoading}
+                        placeholderTextColor={COLORS.gray400}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Confirmer le mot de passe</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={editData.password_confirmation}
+                        onChangeText={(text) => setEditData({ ...editData, password_confirmation: text })}
+                        placeholder="Confirmer le mot de passe"
+                        secureTextEntry
+                        editable={!isLoading}
+                        placeholderTextColor={COLORS.gray400}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.modalButtons}>
+                    <Button
+                      title={isLoading ? 'Enregistrement...' : 'Enregistrer'}
+                      onPress={handleSaveProfile}
+                      disabled={isLoading}
+                    />
+                    {isLoading && (
+                      <ActivityIndicator
+                        size="small"
+                        color={COLORS.primary}
+                        style={styles.loader}
+                      />
+                    )}
+                  </View>
+                </ScrollView>
+              </KeyboardAvoidingView>
+            </View>
+          </View>
+        </Modal>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 
@@ -527,6 +533,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  scrollView: {
+    flex: 1,
   },
   header: {
     paddingTop: 50,
@@ -540,7 +549,6 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   content: {
-    flex: 1,
     marginTop: -20,
   },
   profileCard: {
@@ -738,7 +746,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.primary,
   },
-  // ✅ Styles pour le Modal natif
+  // Styles pour le Modal natif
   modalWrapper: {
     flex: 1,
     backgroundColor: COLORS.background,

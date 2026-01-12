@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "elite",
-    "slug": "elite",
+    "name": "elite2.0",
+    "slug": "elite20",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -21,13 +21,20 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.ghost777xsorganization.elite20"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "48a15f0b-57be-459a-a317-a8ed2b128b46"
+      }
+    },
+    "owner": "ghost777xs-organization"
   }
 }

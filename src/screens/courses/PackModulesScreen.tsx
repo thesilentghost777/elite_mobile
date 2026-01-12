@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface PackModulesScreenProps {
   navigation: any;
@@ -44,7 +45,8 @@ export const PackModulesScreen: React.FC<PackModulesScreenProps> = ({ navigation
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -176,7 +178,8 @@ export const PackModulesScreen: React.FC<PackModulesScreenProps> = ({ navigation
           )}
         </ScrollView>
       )}
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

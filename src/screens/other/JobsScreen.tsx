@@ -8,6 +8,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING } from '../../constants/theme';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface JobsScreenProps {
   navigation: any;
@@ -15,7 +16,8 @@ interface JobsScreenProps {
 
 export const JobsScreen: React.FC<JobsScreenProps> = ({ navigation }) => {
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.info, '#4DA8DA']}
         style={styles.header}
@@ -62,7 +64,8 @@ export const JobsScreen: React.FC<JobsScreenProps> = ({ navigation }) => {
 
         <Text style={styles.comingSoon}>Disponible très bientôt !</Text>
       </View>
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

@@ -1,5 +1,5 @@
 // ============================================
-// navigation/index.tsx - Version optimisée avec Top Tabs
+// navigation/index.tsx - Version avec Bibliothèque & Forum (menu statique)
 // ============================================
 
 import React from 'react';
@@ -41,6 +41,9 @@ import { CashCodeScreen } from '../screens/wallet/CashCodeScreen';
 import { TransferScreen } from '../screens/wallet/TransferScreen';
 import { TransactionsScreen } from '../screens/wallet/TransactionsScreen';
 
+// Library Screen
+import { LibraryScreen } from '../screens/library/LibraryScreen';
+
 // Other Screens
 import { ReferralScreen } from '../screens/referral/ReferralScreen';
 import { FAQScreen } from '../screens/other/FAQScreen';
@@ -52,10 +55,10 @@ const Tab = createMaterialTopTabNavigator();
 
 // Calcul de la hauteur de la status bar
 const STATUS_BAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
-const SAFE_TOP_PADDING = STATUS_BAR_HEIGHT + 10; // Ajout de marge supplémentaire
+const SAFE_TOP_PADDING = STATUS_BAR_HEIGHT + 10;
 
 /**
- * Navigation par onglets en haut (Top Tabs) - Version optimisée et corrigée
+ * Navigation par onglets en haut (Top Tabs) - Menu statique avec 5 onglets
  */
 const TabNavigator = () => (
   <View style={{ flex: 1, paddingTop: SAFE_TOP_PADDING, backgroundColor: COLORS.white }}>
@@ -68,7 +71,7 @@ const TabNavigator = () => (
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.08,
           shadowRadius: 4,
-          height: 65,
+          height: 62,
         },
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.gray400,
@@ -78,17 +81,17 @@ const TabNavigator = () => (
         },
         tabBarLabelStyle: {
           fontWeight: '600',
-          fontSize: 12,
+          fontSize: 10,
           textTransform: 'none',
-          marginTop: 2,
+          marginTop: 1,
         },
         tabBarItemStyle: {
-          paddingVertical: 8,
+          paddingVertical: 6,
         },
         tabBarPressColor: COLORS.primary + '15',
         tabBarPressOpacity: 0.8,
         swipeEnabled: true,
-        tabBarScrollEnabled: false,
+        tabBarScrollEnabled: false, // Menu statique
       }}
     >
       <Tab.Screen
@@ -99,7 +102,7 @@ const TabNavigator = () => (
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
-              size={22}
+              size={20}
               color={color}
             />
           ),
@@ -113,7 +116,7 @@ const TabNavigator = () => (
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? 'book' : 'book-outline'}
-              size={22}
+              size={20}
               color={color}
             />
           ),
@@ -127,7 +130,21 @@ const TabNavigator = () => (
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? 'school' : 'school-outline'}
-              size={22}
+              size={20}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Library"
+        component={LibraryScreen}
+        options={{
+          tabBarLabel: 'Biblio',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons
+              name={focused ? 'library' : 'library-outline'}
+              size={20}
               color={color}
             />
           ),
@@ -141,7 +158,7 @@ const TabNavigator = () => (
           tabBarIcon: ({ focused, color }) => (
             <Ionicons
               name={focused ? 'map' : 'map-outline'}
-              size={22}
+              size={20}
               color={color}
             />
           ),

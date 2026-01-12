@@ -12,6 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface ModuleChaptersScreenProps {
   navigation: any;
@@ -39,7 +41,8 @@ export const ModuleChaptersScreen: React.FC<ModuleChaptersScreenProps> = ({ navi
   const progressPercentage = totalChapters > 0 ? (completedChapters / totalChapters) * 100 : 0;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -212,7 +215,8 @@ export const ModuleChaptersScreen: React.FC<ModuleChaptersScreenProps> = ({ navi
           </View>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

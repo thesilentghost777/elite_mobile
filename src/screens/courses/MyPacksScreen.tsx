@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/theme';
 import { PackCard, Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface MyPacksScreenProps {
   navigation: any;
@@ -36,112 +37,117 @@ export const MyPacksScreen: React.FC<MyPacksScreenProps> = ({ navigation }) => {
   const expiredPacks = myPacks.filter((p) => p.statut === 'expire');
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={[COLORS.primary, COLORS.primaryLight]}
-        style={styles.header}
-      >
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <ScrollView
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
         >
-          <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Mes Formations</Text>
-        <Text style={styles.subtitle}>
-          {myPacks.length} formation{myPacks.length > 1 ? 's' : ''} achetée{myPacks.length > 1 ? 's' : ''}
-        </Text>
-      </LinearGradient>
-
-      <ScrollView
-        style={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {/* Active Packs */}
-        {activePacks.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={[styles.statusDot, { backgroundColor: COLORS.success }]} />
-              <Text style={styles.sectionTitle}>En cours</Text>
-              <Text style={styles.sectionCount}>{activePacks.length}</Text>
-            </View>
-            {activePacks.map((userPack) => (
-              <PackCard
-                key={userPack.id}
-                pack={userPack.pack}
-                isPurchased
-                progression={userPack.progression}
-                onPress={() => navigation.navigate('PackModules', { packId: userPack.pack.id })}
-              />
-            ))}
-          </View>
-        )}
-
-        {/* Completed Packs */}
-        {completedPacks.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={[styles.statusDot, { backgroundColor: COLORS.secondary }]} />
-              <Text style={styles.sectionTitle}>Terminées</Text>
-              <Text style={styles.sectionCount}>{completedPacks.length}</Text>
-            </View>
-            {completedPacks.map((userPack) => (
-              <PackCard
-                key={userPack.id}
-                pack={userPack.pack}
-                isPurchased
-                progression={100}
-                onPress={() => navigation.navigate('PackModules', { packId: userPack.pack.id })}
-              />
-            ))}
-          </View>
-        )}
-
-        {/* Expired Packs */}
-        {expiredPacks.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={[styles.statusDot, { backgroundColor: COLORS.gray400 }]} />
-              <Text style={styles.sectionTitle}>Expirées</Text>
-              <Text style={styles.sectionCount}>{expiredPacks.length}</Text>
-            </View>
-            {expiredPacks.map((userPack) => (
-              <View key={userPack.id} style={styles.expiredCard}>
-                <Text style={styles.expiredPackName}>{userPack.pack.nom}</Text>
-                <Text style={styles.expiredText}>Expiré le {userPack.date_expiration}</Text>
-                <TouchableOpacity
-                  style={styles.renewButton}
-                  onPress={() => navigation.navigate('PackDetails', { packId: userPack.pack.id })}
-                >
-                  <Text style={styles.renewButtonText}>Renouveler</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* Empty State */}
-        {myPacks.length === 0 && !isLoading && (
-          <Card style={styles.emptyCard}>
-            <Ionicons name="school-outline" size={64} color={COLORS.gray300} />
-            <Text style={styles.emptyTitle}>Aucune formation</Text>
-            <Text style={styles.emptyText}>
-              Vous n'avez pas encore acheté de formation
-            </Text>
+          {/* Header scrollable */}
+          <LinearGradient
+            colors={[COLORS.primary, COLORS.primaryLight]}
+            style={styles.header}
+          >
             <TouchableOpacity
-              style={styles.exploreButton}
-              onPress={() => navigation.navigate('Packs')}
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
             >
-              <Text style={styles.exploreButtonText}>Explorer les formations</Text>
-              <Ionicons name="arrow-forward" size={18} color={COLORS.primary} />
+              <Ionicons name="arrow-back" size={24} color={COLORS.white} />
             </TouchableOpacity>
-          </Card>
-        )}
-      </ScrollView>
-    </View>
+            <Text style={styles.title}>Mes Formations</Text>
+            <Text style={styles.subtitle}>
+              {myPacks.length} formation{myPacks.length > 1 ? 's' : ''} achetée{myPacks.length > 1 ? 's' : ''}
+            </Text>
+          </LinearGradient>
+
+          <View style={styles.content}>
+            {/* Active Packs */}
+            {activePacks.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.statusDot, { backgroundColor: COLORS.success }]} />
+                  <Text style={styles.sectionTitle}>En cours</Text>
+                  <Text style={styles.sectionCount}>{activePacks.length}</Text>
+                </View>
+                {activePacks.map((userPack) => (
+                  <PackCard
+                    key={userPack.id}
+                    pack={userPack.pack}
+                    isPurchased
+                    progression={userPack.progression}
+                    onPress={() => navigation.navigate('PackModules', { packId: userPack.pack.id })}
+                  />
+                ))}
+              </View>
+            )}
+
+            {/* Completed Packs */}
+            {completedPacks.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.statusDot, { backgroundColor: COLORS.secondary }]} />
+                  <Text style={styles.sectionTitle}>Terminées</Text>
+                  <Text style={styles.sectionCount}>{completedPacks.length}</Text>
+                </View>
+                {completedPacks.map((userPack) => (
+                  <PackCard
+                    key={userPack.id}
+                    pack={userPack.pack}
+                    isPurchased
+                    progression={100}
+                    onPress={() => navigation.navigate('PackModules', { packId: userPack.pack.id })}
+                  />
+                ))}
+              </View>
+            )}
+
+            {/* Expired Packs */}
+            {expiredPacks.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <View style={[styles.statusDot, { backgroundColor: COLORS.gray400 }]} />
+                  <Text style={styles.sectionTitle}>Expirées</Text>
+                  <Text style={styles.sectionCount}>{expiredPacks.length}</Text>
+                </View>
+                {expiredPacks.map((userPack) => (
+                  <View key={userPack.id} style={styles.expiredCard}>
+                    <Text style={styles.expiredPackName}>{userPack.pack.nom}</Text>
+                    <Text style={styles.expiredText}>Expiré le {userPack.date_expiration}</Text>
+                    <TouchableOpacity
+                      style={styles.renewButton}
+                      onPress={() => navigation.navigate('PackDetails', { packId: userPack.pack.id })}
+                    >
+                      <Text style={styles.renewButtonText}>Renouveler</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Empty State */}
+            {myPacks.length === 0 && !isLoading && (
+              <Card style={styles.emptyCard}>
+                <Ionicons name="school-outline" size={64} color={COLORS.gray300} />
+                <Text style={styles.emptyTitle}>Aucune formation</Text>
+                <Text style={styles.emptyText}>
+                  Vous n'avez pas encore acheté de formation
+                </Text>
+                <TouchableOpacity
+                  style={styles.exploreButton}
+                  onPress={() => navigation.navigate('Packs')}
+                >
+                  <Text style={styles.exploreButtonText}>Explorer les formations</Text>
+                  <Ionicons name="arrow-forward" size={18} color={COLORS.primary} />
+                </TouchableOpacity>
+              </Card>
+            )}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 
@@ -149,6 +155,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  scrollView: {
+    flex: 1,
   },
   header: {
     paddingTop: 50,
@@ -171,7 +180,6 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   content: {
-    flex: 1,
     padding: SPACING.lg,
   },
   section: {

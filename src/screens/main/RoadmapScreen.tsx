@@ -10,8 +10,9 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../../constants/theme';
 import { useAuthStore } from '../../store/authStore';
 import { api } from '../../services/api';
@@ -114,19 +115,19 @@ export const RoadmapScreen = ({ navigation }: any) => {
   const getStepColor = (type: string) => {
     switch (type) {
       case 'formation':
-        return COLORS.primary;
+        return ['#667eea', '#764ba2'];
       case 'certification':
-        return '#FF6B6B';
+        return ['#f093fb', '#f5576c'];
       case 'stage':
-        return '#4ECDC4';
+        return ['#4facfe', '#00f2fe'];
       case 'experience':
-        return '#FFD93D';
+        return ['#ffd89b', '#19547b'];
       case 'diplome':
-        return '#95E1D3';
+        return ['#a8edea', '#fed6e3'];
       case 'projet':
-        return '#F38181';
+        return ['#fa709a', '#fee140'];
       default:
-        return COLORS.gray400;
+        return [COLORS.gray400, COLORS.gray400];
     }
   };
 
@@ -145,7 +146,9 @@ export const RoadmapScreen = ({ navigation }: any) => {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centerContent}>
-          <Ionicons name="map-outline" size={80} color={COLORS.gray400} />
+          <View style={styles.emptyIconContainer}>
+            <Ionicons name="map-outline" size={80} color={COLORS.primary} />
+          </View>
           <Text style={styles.emptyTitle}>Aucune roadmap</Text>
           <Text style={styles.emptyText}>
             Complétez le formulaire de correspondance pour obtenir votre parcours personnalisé.
@@ -155,6 +158,7 @@ export const RoadmapScreen = ({ navigation }: any) => {
             onPress={() => navigation.navigate('Correspondence')}
           >
             <Text style={styles.buttonText}>Commencer</Text>
+            <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -164,78 +168,104 @@ export const RoadmapScreen = ({ navigation }: any) => {
   const { profile, roadmap } = roadmapData;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Header */}
-        <View style={styles.header}>
+        {/* Header avec gradient */}
+        <LinearGradient
+          colors={[COLORS.primary, '#667eea']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.header}
+        >
           <View>
             <Text style={styles.greeting}>Votre Parcours</Text>
             <Text style={styles.profileName}>{profile.nom}</Text>
-            <Text style={styles.secteur}>{profile.secteur}</Text>
+            <View style={styles.secteurBadge}>
+              <Ionicons name="briefcase" size={14} color={COLORS.white} />
+              <Text style={styles.secteur}>{profile.secteur}</Text>
+            </View>
           </View>
-        </View>
+        </LinearGradient>
 
-        {/* Roadmap Info Card */}
+        {/* Roadmap Info Card avec shadow amélioré */}
         <View style={styles.infoCard}>
-          <Text style={styles.roadmapTitle}>{roadmap.titre}</Text>
+          <View style={styles.cardHeader}>
+            <Ionicons name="map" size={24} color={COLORS.primary} />
+            <Text style={styles.roadmapTitle}>{roadmap.titre}</Text>
+          </View>
           {roadmap.description && (
             <Text style={styles.roadmapDescription}>{roadmap.description}</Text>
           )}
           <View style={styles.infoRow}>
             <View style={styles.infoItem}>
-              <Ionicons name="school-outline" size={20} color={COLORS.primary} />
-              <Text style={styles.infoLabel}>Niveau de départ</Text>
+              <View style={styles.infoIconContainer}>
+                <Ionicons name="school-outline" size={22} color={COLORS.primary} />
+              </View>
+              <Text style={styles.infoLabel}>Niveau</Text>
               <Text style={styles.infoValue}>{roadmap.niveau_depart}</Text>
             </View>
             {roadmap.duree_estimee_mois && (
               <View style={styles.infoItem}>
-                <Ionicons name="time-outline" size={20} color={COLORS.primary} />
-                <Text style={styles.infoLabel}>Durée estimée</Text>
+                <View style={styles.infoIconContainer}>
+                  <Ionicons name="time-outline" size={22} color={COLORS.primary} />
+                </View>
+                <Text style={styles.infoLabel}>Durée</Text>
                 <Text style={styles.infoValue}>{roadmap.duree_estimee_mois} mois</Text>
               </View>
             )}
             <View style={styles.infoItem}>
-              <Ionicons name="list-outline" size={20} color={COLORS.primary} />
+              <View style={styles.infoIconContainer}>
+                <Ionicons name="list-outline" size={22} color={COLORS.primary} />
+              </View>
               <Text style={styles.infoLabel}>Étapes</Text>
               <Text style={styles.infoValue}>{roadmap.steps.length}</Text>
             </View>
           </View>
         </View>
 
-        {/* Steps Timeline */}
+        {/* Steps Timeline avec design moderne */}
         <View style={styles.stepsContainer}>
-          <Text style={styles.sectionTitle}>Étapes du parcours</Text>
+          <Text style={styles.sectionTitle}>
+            <Ionicons name="git-commit" size={20} color={COLORS.primary} /> Étapes du parcours
+          </Text>
           {roadmap.steps.map((step, index) => (
             <View key={step.id} style={styles.stepWrapper}>
-              {/* Timeline connector */}
+              {/* Timeline connector avec style amélioré */}
               {index < roadmap.steps.length - 1 && (
-                <View style={styles.timelineConnector} />
+                <View style={styles.timelineConnector}>
+                  <View style={styles.timelineDot} />
+                </View>
               )}
 
               <View style={styles.stepCard}>
-                {/* Step Number & Icon */}
+                {/* Step Number & Icon avec gradient */}
                 <View style={styles.stepHeader}>
-                  <View
-                    style={[
-                      styles.stepIconContainer,
-                      { backgroundColor: getStepColor(step.type) },
-                    ]}
+                  <LinearGradient
+                    colors={getStepColor(step.type)}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.stepIconContainer}
                   >
                     <Ionicons
                       name={getStepIcon(step.type) as any}
-                      size={24}
+                      size={26}
                       color={COLORS.white}
                     />
-                  </View>
+                  </LinearGradient>
                   <View style={styles.stepHeaderText}>
-                    <Text style={styles.stepNumber}>Étape {step.ordre}</Text>
+                    <View>
+                      <Text style={styles.stepNumber}>Étape {step.ordre}</Text>
+                      <Text style={styles.stepType}>{step.type}</Text>
+                    </View>
                     {step.obligatoire && (
                       <View style={styles.obligatoryBadge}>
+                        <Ionicons name="star" size={12} color="#F57C00" />
                         <Text style={styles.obligatoryText}>Obligatoire</Text>
                       </View>
                     )}
@@ -247,23 +277,17 @@ export const RoadmapScreen = ({ navigation }: any) => {
                   <Text style={styles.stepTitle}>{step.titre}</Text>
                   <Text style={styles.stepDescription}>{step.description}</Text>
 
-                  {/* Step Meta Info */}
-                  <View style={styles.stepMeta}>
-                    <View style={styles.metaItem}>
-                      <Ionicons name="pricetag-outline" size={16} color={COLORS.gray500} />
-                      <Text style={styles.metaText}>{step.type}</Text>
+                  {/* Step Meta Info avec icônes */}
+                  {step.duree_semaines && (
+                    <View style={styles.durationBadge}>
+                      <Ionicons name="calendar" size={14} color={COLORS.primary} />
+                      <Text style={styles.durationText}>
+                        {step.duree_semaines} semaine{step.duree_semaines > 1 ? 's' : ''}
+                      </Text>
                     </View>
-                    {step.duree_semaines && (
-                      <View style={styles.metaItem}>
-                        <Ionicons name="calendar-outline" size={16} color={COLORS.gray500} />
-                        <Text style={styles.metaText}>
-                          {step.duree_semaines} semaine{step.duree_semaines > 1 ? 's' : ''}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+                  )}
 
-                  {/* Recommended Pack */}
+                  {/* Recommended Pack avec design amélioré */}
                   {step.pack_recommande && (
                     <TouchableOpacity
                       style={styles.packCard}
@@ -272,18 +296,27 @@ export const RoadmapScreen = ({ navigation }: any) => {
                           id: step.pack_recommande!.id,
                         })
                       }
+                      activeOpacity={0.7}
                     >
+                      <View style={styles.packIconWrapper}>
+                        <LinearGradient
+                          colors={['#667eea', '#764ba2']}
+                          style={styles.packIconGradient}
+                        >
+                          <Ionicons name="book" size={20} color={COLORS.white} />
+                        </LinearGradient>
+                      </View>
                       <View style={styles.packInfo}>
-                        <Ionicons name="book" size={20} color={COLORS.primary} />
-                        <View style={styles.packText}>
-                          <Text style={styles.packLabel}>Formation recommandée</Text>
-                          <Text style={styles.packName}>{step.pack_recommande.nom}</Text>
-                        </View>
+                        <Text style={styles.packLabel}>Formation recommandée</Text>
+                        <Text style={styles.packName}>{step.pack_recommande.nom}</Text>
                       </View>
                       <View style={styles.packAction}>
-                        <Text style={styles.packPrice}>
-                          {step.pack_recommande.prix_points} pts
-                        </Text>
+                        <View style={styles.packPriceContainer}>
+                          <Text style={styles.packPrice}>
+                            {step.pack_recommande.prix_points}
+                          </Text>
+                          <Text style={styles.packPriceLabel}>pts</Text>
+                        </View>
                         <Ionicons
                           name="chevron-forward"
                           size={20}
@@ -297,17 +330,16 @@ export const RoadmapScreen = ({ navigation }: any) => {
             </View>
           ))}
         </View>
-
-  
       </ScrollView>
-    </SafeAreaView>
+  </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#f8f9fa',
   },
   centerContent: {
     flex: 1,
@@ -315,30 +347,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
+  emptyIconContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: COLORS.primary + '15',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   loadingText: {
     marginTop: 12,
     fontSize: 16,
     color: COLORS.gray600,
   },
   emptyTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '700',
-    color: 'black',
-    marginTop: 16,
+    color: '#1a1a1a',
     marginBottom: 8,
   },
   emptyText: {
     fontSize: 16,
     color: COLORS.gray600,
     textAlign: 'center',
-    marginBottom: 24,
-    paddingHorizontal: 20,
+    marginBottom: 32,
+    paddingHorizontal: 40,
+    lineHeight: 24,
   },
   button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingHorizontal: 36,
+    paddingVertical: 16,
+    borderRadius: 14,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
   buttonText: {
     color: COLORS.white,
@@ -346,135 +395,192 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   header: {
-    padding: 20,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray200,
+    padding: 24,
+    paddingTop: 16,
+    paddingBottom: 28,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   greeting: {
-    fontSize: 16,
-    color: COLORS.gray600,
-    marginBottom: 4,
+    fontSize: 14,
+    color: COLORS.white,
+    opacity: 0.9,
+    marginBottom: 6,
+    fontWeight: '500',
   },
   profileName: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '700',
-    color: 'black',
-    marginBottom: 4,
+    color: COLORS.white,
+    marginBottom: 10,
+  },
+  secteurBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
   },
   secteur: {
-    fontSize: 14,
-    color: COLORS.primary,
+    fontSize: 13,
+    color: COLORS.white,
     fontWeight: '600',
   },
   infoCard: {
     margin: 20,
+    marginTop: -20,
     padding: 20,
     backgroundColor: COLORS.white,
-    borderRadius: 16,
+    borderRadius: 20,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
   },
   roadmapTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: 'black',
-    marginBottom: 8,
+    color: '#1a1a1a',
+    flex: 1,
   },
   roadmapDescription: {
     fontSize: 14,
     color: COLORS.gray600,
-    marginBottom: 16,
-    lineHeight: 20,
+    marginBottom: 20,
+    lineHeight: 22,
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingTop: 16,
+    paddingTop: 20,
     borderTopWidth: 1,
-    borderTopColor: COLORS.gray200,
+    borderTopColor: '#f0f0f0',
   },
   infoItem: {
     flex: 1,
     alignItems: 'center',
   },
+  infoIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primary + '15',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   infoLabel: {
     fontSize: 12,
     color: COLORS.gray500,
     marginTop: 4,
+    fontWeight: '500',
   },
   infoValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'black',
-    marginTop: 2,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginTop: 4,
   },
   stepsContainer: {
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
-    color: 'black',
-    marginBottom: 16,
+    color: '#1a1a1a',
+    marginBottom: 20,
   },
   stepWrapper: {
     position: 'relative',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   timelineConnector: {
     position: 'absolute',
-    left: 20,
-    top: 60,
-    bottom: -20,
-    width: 2,
-    backgroundColor: COLORS.gray300,
+    left: 24,
+    top: 64,
+    bottom: -16,
+    width: 3,
+    backgroundColor: '#e8e8e8',
     zIndex: 0,
+    borderRadius: 2,
+  },
+  timelineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.primary,
+    position: 'absolute',
+    left: -2.5,
+    top: '50%',
   },
   stepCard: {
     backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
     elevation: 3,
     zIndex: 1,
+    borderWidth: 1,
+    borderColor: '#f5f5f5',
   },
   stepHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   stepIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   stepHeaderText: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   stepNumber: {
     fontSize: 16,
-    fontWeight: '600',
-    color: 'black',
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginBottom: 2,
+  },
+  stepType: {
+    fontSize: 12,
+    color: COLORS.gray500,
+    textTransform: 'capitalize',
+    fontWeight: '500',
   },
   obligatoryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: '#FFF3E0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   obligatoryText: {
     fontSize: 11,
@@ -482,110 +588,86 @@ const styles = StyleSheet.create({
     color: '#F57C00',
   },
   stepContent: {
-    paddingLeft: 60,
+    paddingLeft: 66,
   },
   stepTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
-    color: 'black',
-    marginBottom: 6,
+    color: '#1a1a1a',
+    marginBottom: 8,
+    lineHeight: 24,
   },
   stepDescription: {
     fontSize: 14,
     color: COLORS.gray600,
-    lineHeight: 20,
+    lineHeight: 22,
     marginBottom: 12,
   },
-  stepMeta: {
-    flexDirection: 'row',
-    gap: 16,
-    marginBottom: 12,
-  },
-  metaItem: {
+  durationBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
+    backgroundColor: COLORS.primary + '10',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginBottom: 12,
   },
-  metaText: {
+  durationText: {
     fontSize: 13,
-    color: COLORS.gray500,
-    textTransform: 'capitalize',
+    color: COLORS.primary,
+    fontWeight: '600',
   },
   packCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.background,
-    padding: 12,
+    backgroundColor: '#f8f9fa',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary + '25',
+  },
+  packIconWrapper: {
+    marginRight: 12,
+  },
+  packIconGradient: {
+    width: 42,
+    height: 42,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.primary + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   packInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  packText: {
     flex: 1,
   },
   packLabel: {
     fontSize: 11,
     color: COLORS.gray500,
-    marginBottom: 2,
+    marginBottom: 3,
+    fontWeight: '500',
   },
   packName: {
     fontSize: 14,
     fontWeight: '600',
-    color: 'black',
+    color: '#1a1a1a',
   },
   packAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+  packPriceContainer: {
+    alignItems: 'flex-end',
+  },
   packPrice: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     color: COLORS.primary,
   },
-  footer: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-  },
-  secondaryButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.white,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
-  primaryButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  primaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.white,
+  packPriceLabel: {
+    fontSize: 11,
+    color: COLORS.gray500,
+    fontWeight: '500',
   },
 });

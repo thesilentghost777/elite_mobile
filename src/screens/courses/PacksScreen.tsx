@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { PackCard, Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface PacksScreenProps {
   navigation: any;
@@ -27,7 +28,7 @@ export const PacksScreen: React.FC<PacksScreenProps> = ({ navigation }) => {
     fetchCategories,
     fetchPacks,
     fetchRecommendedPacks,
-    fetchMyPacks, // AJOUT: Récupérer les packs possédés
+    fetchMyPacks,
   } = useCourseStore();
 
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
@@ -38,13 +39,9 @@ export const PacksScreen: React.FC<PacksScreenProps> = ({ navigation }) => {
     loadData();
   }, []);
 
-  // MODIFICATION: Charger d'abord les packs possédés avant les autres
   const loadData = async () => {
     try {
-      // Charger d'abord les packs de l'utilisateur
       await fetchMyPacks();
-      
-      // Puis charger les autres données
       await Promise.all([
         fetchCategories(),
         fetchPacks(),
@@ -80,195 +77,198 @@ export const PacksScreen: React.FC<PacksScreenProps> = ({ navigation }) => {
     : packs;
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={[COLORS.primary, COLORS.primaryLight]}
-        style={styles.header}
-      >
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <ScrollView
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
         >
-          <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Formations</Text>
-        <Text style={styles.subtitle}>
-          Découvrez nos packs de formation professionnelle
-        </Text>
-      </LinearGradient>
-
-      <ScrollView
-        style={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {/* Toggle Recommandés / Tous */}
-        {recommendedPacks.length > 0 && (
-          <View style={styles.toggleContainer}>
-            <TouchableOpacity
-              style={[
-                styles.toggleButton,
-                showRecommended && styles.toggleButtonActive,
-              ]}
-              onPress={() => {
-                setShowRecommended(true);
-                setSelectedCategory(null);
-              }}
-            >
-              <Ionicons 
-                name="star" 
-                size={18} 
-                color={showRecommended ? COLORS.white : COLORS.primary} 
-              />
-              <Text
-                style={[
-                  styles.toggleText,
-                  showRecommended && styles.toggleTextActive,
-                ]}
-              >
-                Recommandés
-              </Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity
-              style={[
-                styles.toggleButton,
-                !showRecommended && styles.toggleButtonActive,
-              ]}
-              onPress={() => {
-                setShowRecommended(false);
-                setSelectedCategory(null);
-              }}
-            >
-              <Ionicons 
-                name="grid" 
-                size={18} 
-                color={!showRecommended ? COLORS.white : COLORS.primary} 
-              />
-              <Text
-                style={[
-                  styles.toggleText,
-                  !showRecommended && styles.toggleTextActive,
-                ]}
-              >
-                Tous les packs
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Categories - visible seulement si "Tous les packs" est sélectionné */}
-        {!showRecommended && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.categoriesContainer}
-            contentContainerStyle={styles.categoriesContent}
+          {/* Header scrollable */}
+          <LinearGradient
+            colors={[COLORS.primary, COLORS.primaryLight]}
+            style={styles.header}
           >
             <TouchableOpacity
-              style={[
-                styles.categoryChip,
-                selectedCategory === null && styles.categoryChipActive,
-              ]}
-              onPress={() => handleCategorySelect(null)}
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
             >
-              <Text
-                style={[
-                  styles.categoryText,
-                  selectedCategory === null && styles.categoryTextActive,
-                ]}
-              >
-                Tous
-              </Text>
+              <Ionicons name="arrow-back" size={24} color={COLORS.white} />
             </TouchableOpacity>
-            
-            {Array.isArray(categories) && categories.map((category: any) => {
-              const categoryName = category?.nom || 'Catégorie';
-              const categoryId = category?.id ?? 0;
-
-              return (
-                <TouchableOpacity
-                  key={categoryId}
-                  style={[
-                    styles.categoryChip,
-                    selectedCategory === categoryId && styles.categoryChipActive,
-                  ]}
-                  onPress={() => handleCategorySelect(categoryId)}
-                >
-                  <Text
-                    style={[
-                      styles.categoryText,
-                      selectedCategory === categoryId && styles.categoryTextActive,
-                    ]}
-                  >
-                    {categoryName}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        {/* Loading Indicator */}
-        {isLoading && !refreshing && (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
-          </View>
-        )}
-
-        {/* Section Title */}
-        {!isLoading && displayedPacks.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              {showRecommended && (
-                <View style={styles.sectionTitleContainer}>
-                  <Ionicons name="star" size={20} color={COLORS.secondary} />
-                  <Text style={styles.sectionTitle}>Pour vous</Text>
-                </View>
-              )}
-              {!showRecommended && (
-                <Text style={styles.sectionTitle}>
-                  {selectedCategory ? 'Formations de cette catégorie' : 'Toutes les formations'}
-                </Text>
-              )}
-              <Text style={styles.packCount}>{displayedPacks.length} formation(s)</Text>
-            </View>
-
-            {/* Packs List */}
-            {displayedPacks.map((pack: any) => (
-              <PackCard
-                key={pack?.id ?? Math.random()}
-                pack={pack}
-                onPress={() => navigation.navigate('PackDetails', { packId: pack.id })}
-                recommended={showRecommended}
-              />
-            ))}
-          </View>
-        )}
-
-        {/* Empty State */}
-        {!isLoading && displayedPacks.length === 0 && (
-          <Card style={styles.emptyCard}>
-            <Ionicons name="school-outline" size={48} color={COLORS.gray300} />
-            <Text style={styles.emptyText}>
-              {showRecommended 
-                ? 'Aucune formation recommandée pour le moment' 
-                : 'Aucune formation disponible'}
+            <Text style={styles.title}>Formations</Text>
+            <Text style={styles.subtitle}>
+              Découvrez nos packs de formation professionnelle
             </Text>
-            {showRecommended && (
+          </LinearGradient>
+
+          {/* Toggle Recommandés / Tous */}
+          {recommendedPacks.length > 0 && (
+            <View style={styles.toggleContainer}>
               <TouchableOpacity
-                style={styles.exploreButton}
-                onPress={() => setShowRecommended(false)}
+                style={[
+                  styles.toggleButton,
+                  showRecommended && styles.toggleButtonActive,
+                ]}
+                onPress={() => {
+                  setShowRecommended(true);
+                  setSelectedCategory(null);
+                }}
               >
-                <Text style={styles.exploreButtonText}>Explorer toutes les formations</Text>
+                <Ionicons 
+                  name="star" 
+                  size={18} 
+                  color={showRecommended ? COLORS.white : COLORS.primary} 
+                />
+                <Text
+                  style={[
+                    styles.toggleText,
+                    showRecommended && styles.toggleTextActive,
+                  ]}
+                >
+                  Recommandés
+                </Text>
               </TouchableOpacity>
-            )}
-          </Card>
-        )}
-      </ScrollView>
-    </View>
+              
+              <TouchableOpacity
+                style={[
+                  styles.toggleButton,
+                  !showRecommended && styles.toggleButtonActive,
+                ]}
+                onPress={() => {
+                  setShowRecommended(false);
+                  setSelectedCategory(null);
+                }}
+              >
+                <Ionicons 
+                  name="grid" 
+                  size={18} 
+                  color={!showRecommended ? COLORS.white : COLORS.primary} 
+                />
+                <Text
+                  style={[
+                    styles.toggleText,
+                    !showRecommended && styles.toggleTextActive,
+                  ]}
+                >
+                  Tous les packs
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Categories - visible seulement si "Tous les packs" est sélectionné */}
+          {!showRecommended && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.categoriesContainer}
+              contentContainerStyle={styles.categoriesContent}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.categoryChip,
+                  selectedCategory === null && styles.categoryChipActive,
+                ]}
+                onPress={() => handleCategorySelect(null)}
+              >
+                <Text
+                  style={[
+                    styles.categoryText,
+                    selectedCategory === null && styles.categoryTextActive,
+                  ]}
+                >
+                  Tous
+                </Text>
+              </TouchableOpacity>
+              
+              {Array.isArray(categories) && categories.map((category: any) => {
+                const categoryName = category?.nom || 'Catégorie';
+                const categoryId = category?.id ?? 0;
+
+                return (
+                  <TouchableOpacity
+                    key={categoryId}
+                    style={[
+                      styles.categoryChip,
+                      selectedCategory === categoryId && styles.categoryChipActive,
+                    ]}
+                    onPress={() => handleCategorySelect(categoryId)}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryText,
+                        selectedCategory === categoryId && styles.categoryTextActive,
+                      ]}
+                    >
+                      {categoryName}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          {/* Loading Indicator */}
+          {isLoading && !refreshing && (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={COLORS.primary} />
+            </View>
+          )}
+
+          {/* Section Title */}
+          {!isLoading && displayedPacks.length > 0 && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                {showRecommended && (
+                  <View style={styles.sectionTitleContainer}>
+                    <Ionicons name="star" size={20} color={COLORS.secondary} />
+                    <Text style={styles.sectionTitle}>Pour vous</Text>
+                  </View>
+                )}
+                {!showRecommended && (
+                  <Text style={styles.sectionTitle}>
+                    {selectedCategory ? 'Formations de cette catégorie' : 'Toutes les formations'}
+                  </Text>
+                )}
+                <Text style={styles.packCount}>{displayedPacks.length} formation(s)</Text>
+              </View>
+
+              {/* Packs List */}
+              {displayedPacks.map((pack: any) => (
+                <PackCard
+                  key={pack?.id ?? Math.random()}
+                  pack={pack}
+                  onPress={() => navigation.navigate('PackDetails', { packId: pack.id })}
+                  recommended={showRecommended}
+                />
+              ))}
+            </View>
+          )}
+
+          {/* Empty State */}
+          {!isLoading && displayedPacks.length === 0 && (
+            <Card style={styles.emptyCard}>
+              <Ionicons name="school-outline" size={48} color={COLORS.gray300} />
+              <Text style={styles.emptyText}>
+                {showRecommended 
+                  ? 'Aucune formation recommandée pour le moment' 
+                  : 'Aucune formation disponible'}
+              </Text>
+              {showRecommended && (
+                <TouchableOpacity
+                  style={styles.exploreButton}
+                  onPress={() => setShowRecommended(false)}
+                >
+                  <Text style={styles.exploreButtonText}>Explorer toutes les formations</Text>
+                </TouchableOpacity>
+              )}
+            </Card>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 
@@ -276,6 +276,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
+  },
+  scrollView: {
+    flex: 1,
   },
   header: {
     paddingTop: 50,
@@ -296,9 +299,6 @@ const styles = StyleSheet.create({
     fontSize: FONTS.sizes.md,
     color: 'rgba(255,255,255,0.8)',
     marginTop: SPACING.xs,
-  },
-  content: {
-    flex: 1,
   },
   toggleContainer: {
     flexDirection: 'row',

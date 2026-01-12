@@ -5,29 +5,30 @@ interface Transaction {
   id: number;
   type: string;
   type_label: string;
-  montant_fcfa?: string | number; // ✅ Peut être string ou number
-  points: string | number; // ✅ Peut être string ou number
+  montant_fcfa?: string | number;
+  points: string | number;
   reference: string;
   description: string;
   statut: string;
-  date: string; // ✅ Format: "08/01/2026 06:00"
-  created_at?: string; // ✅ Optionnel pour compatibilité
+  date: string;
+  created_at?: string;
 }
 
 interface WalletState {
   balance: number;
   equivalentFcfa: number;
   transactions: Transaction[];
-  allTransactions: Transaction[]; // ✅ Stocker toutes les transactions
+  allTransactions: Transaction[];
   isLoading: boolean;
 
   fetchBalance: () => Promise<void>;
-  deposit: (montant: number) => Promise<any>;
+  initiateDeposit: (montant: number) => Promise<any>;
+  checkPaymentStatus: (paymentToken: string) => Promise<any>;
   useCashCode: (code: string) => Promise<any>;
   findUser: (telephone: string) => Promise<any>;
   transfer: (telephone: string, points: number, motif?: string) => Promise<any>;
   fetchTransactions: (params?: { type?: string; page?: number }) => Promise<void>;
-  filterTransactions: (type: string) => void; // ✅ Filtrage local
+  filterTransactions: (type: string) => void;
 }
 
 export const useWalletStore = create<WalletState>((set, get) => ({
@@ -70,20 +71,29 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     }
   },
 
-  deposit: async (montant: number) => {
+  /**
+   * Initier un dépôt via MoneyFusion
+   * Retourne l'URL de paiement et le token
+   */
+  initiateDeposit: async (montant: number) => {
     try {
-      const response = await api.deposit(montant);
-      const { nouveau_solde } = response.data.data;
-      
-      const newBalance = typeof nouveau_solde === 'string' 
-        ? parseFloat(nouveau_solde) 
-        : nouveau_solde;
-      
-      const finalBalance = isNaN(newBalance) ? 0 : newBalance;
-      set({ balance: finalBalance });
+      const response = await api.initiateDeposit(montant);
       return response.data;
     } catch (error) {
-      console.error('Error depositing:', error);
+      console.error('Error initiating deposit:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Vérifier le statut d'un paiement
+   */
+  checkPaymentStatus: async (paymentToken: string) => {
+    try {
+      const response = await api.checkPaymentStatus(paymentToken);
+      return response.data;
+    } catch (error) {
+      console.error('Error checking payment status:', error);
       throw error;
     }
   },
@@ -138,12 +148,10 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     try {
       set({ isLoading: true });
       
-      // ✅ Si un filtre est passé, essayer d'abord l'API avec le filtre
       const response = await api.getTransactions(params);
       
       console.log('📥 API Response:', response.data);
       
-      // Essayer différentes structures possibles
       let transactionsData;
       
       if (response.data?.data?.transactions) {
@@ -159,14 +167,12 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       const allTrans = Array.isArray(transactionsData) ? transactionsData : [];
       console.log('✅ Transactions chargées:', allTrans.length);
       
-      // ✅ Stocker toutes les transactions ET appliquer le filtre localement
       set({
         allTransactions: allTrans,
         transactions: allTrans,
         isLoading: false,
       });
       
-      // ✅ Si un filtre est demandé, l'appliquer immédiatement
       if (params?.type) {
         get().filterTransactions(params.type);
       }
@@ -181,7 +187,6 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     }
   },
 
-  // ✅ Méthode pour filtrer localement les transactions
   filterTransactions: (type: string) => {
     const { allTransactions } = get();
     
@@ -189,13 +194,10 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     console.log('📊 Total transactions:', allTransactions.length);
     
     if (!type || type === '') {
-      // Afficher toutes les transactions
       set({ transactions: allTransactions });
       console.log('✅ Affichage de toutes les transactions');
     } else {
-      // Filtrer par type
       const filtered = allTransactions.filter(t => {
-        // Normaliser les types pour la comparaison
         const transactionType = t.type.toLowerCase().replace(/_/g, '');
         const filterType = type.toLowerCase().replace(/_/g, '');
         

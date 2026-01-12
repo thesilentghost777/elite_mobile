@@ -13,6 +13,7 @@ import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/theme';
 import { Button, Card, AlertModal } from '../../components';
 import { useCorrespondenceStore } from '../../store/correspondenceStore';
 import { useAuthStore } from '../../store/authStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface PathChoiceScreenProps {
   navigation: any;
@@ -104,7 +105,8 @@ export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -199,7 +201,7 @@ export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }
         <View style={styles.infoBox}>
           <Ionicons name="information-circle" size={20} color={COLORS.info} />
           <Text style={styles.infoText}>
-            Vous pourrez modifier votre choix ultérieurement dans les paramètres
+            Vous pourrez postuler pour la bourse et bénéficier d'une réduction sur le coût de la formation après avoir choisi votre mode de parcours "presentiel & en ligne".
           </Text>
         </View>
 
@@ -228,7 +230,8 @@ export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }
           }
         }}
       />
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 
@@ -249,8 +252,8 @@ const styles = StyleSheet.create({
     color: COLORS.gray500,
   },
   header: {
-    paddingTop: 60,
-    paddingBottom: SPACING.xl,
+    paddingTop: 20,
+    paddingBottom: SPACING.xs,
     paddingHorizontal: SPACING.lg,
     alignItems: 'center',
     borderBottomLeftRadius: RADIUS.xxl,

@@ -14,6 +14,7 @@ import * as Clipboard from 'expo-clipboard';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Card, StatCard } from '../../components';
 import { useReferralStore } from '../../store/referralStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface ReferralScreenProps {
   navigation: any;
@@ -73,7 +74,8 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.secondary, COLORS.secondaryLight]}
         style={styles.header}
@@ -130,14 +132,13 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
           />
         </View>
         <View style={styles.statsRow}>
-          <StatCard
-            title="Ce mois"
-            value={filleulsCeMois}
-            icon="calendar"
-            color={COLORS.secondary}
-            fullWidth
-          />
-        </View>
+  <StatCard
+    title="Ce mois"
+    value={filleulsCeMois}
+    icon="calendar"
+    color={COLORS.secondary}
+  />
+</View>
 
         {/* My Parrain */}
         {parrain && (
@@ -210,7 +211,8 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
           </Text>
         </Card>
       </ScrollView>
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

@@ -14,6 +14,7 @@ import { WebView } from 'react-native-webview';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Button, Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface LessonScreenProps {
   navigation: any;
@@ -100,7 +101,8 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -244,7 +246,8 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
           />
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

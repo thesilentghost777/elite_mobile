@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Card, Button } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface ChapterLessonsScreenProps {
   navigation: any;
@@ -167,7 +168,8 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -272,7 +274,8 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
           </View>
         )}
       </ScrollView>
-    </View>
+     </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

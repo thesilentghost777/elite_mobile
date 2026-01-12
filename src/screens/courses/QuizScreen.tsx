@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { Button, Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface QuizScreenProps {
   navigation: any;
@@ -235,7 +236,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ navigation, route }) => 
   const question = quiz.questions[currentQuestion];
 
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.warning, '#FFB347']}
         style={styles.header}
@@ -339,7 +341,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ navigation, route }) => 
           )}
         </View>
       </ScrollView>
-    </View>
+   </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

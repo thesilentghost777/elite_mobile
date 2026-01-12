@@ -8,6 +8,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING } from '../../constants/theme';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface ContestsScreenProps {
   navigation: any;
@@ -15,7 +17,8 @@ interface ContestsScreenProps {
 
 export const ContestsScreen: React.FC<ContestsScreenProps> = ({ navigation }) => {
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+        <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.warning, '#FFB347']}
         style={styles.header}
@@ -62,7 +65,8 @@ export const ContestsScreen: React.FC<ContestsScreenProps> = ({ navigation }) =>
 
         <Text style={styles.comingSoon}>Disponible très bientôt !</Text>
       </View>
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
 

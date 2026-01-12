@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,17 +7,16 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/theme';
 import { Button, AlertModal } from '../../components';
 import { useCorrespondenceStore } from '../../store/correspondenceStore';
 import { useAuthStore } from '../../store/authStore';
-
 interface CorrespondenceScreenProps {
   navigation: any;
 }
-
 export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navigation }) => {
   const {
     questionCategories,
@@ -31,27 +30,28 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
     submitResponses,
   } = useCorrespondenceStore();
   const { refreshProfile } = useAuthStore();
-
   const [alert, setAlert] = useState<{
     visible: boolean;
     type: 'success' | 'error';
     title: string;
     message: string;
   }>({ visible: false, type: 'error', title: '', message: '' });
+  const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     fetchQuestions();
   }, []);
 
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [currentCategoryIndex]);
+
   const currentCategory = questionCategories[currentCategoryIndex];
-
   const isLastCategory = currentCategoryIndex === questionCategories.length - 1;
-
   const getSelectedAnswer = (questionId: number) => {
     const response = responses.find((r) => r.question_id === questionId);
     return response?.answer_id;
   };
-
   const canProceed = () => {
     if (!currentCategory) return false;
     // Toutes les questions sont obligatoires par défaut
@@ -59,7 +59,6 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
       responses.some((r) => r.question_id === q.id)
     );
   };
-
   const handleNext = async () => {
     if (!canProceed()) {
       setAlert({
@@ -70,7 +69,6 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
       });
       return;
     }
-
     if (isLastCategory) {
       try {
         await submitResponses();
@@ -88,7 +86,6 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
       nextCategory();
     }
   };
-
   if (isLoading || !currentCategory) {
     return (
       <View style={styles.loadingContainer}>
@@ -97,9 +94,9 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
       </View>
     );
   }
-
   return (
-    <View style={styles.container}>
+    <SafeAreaProvider>
+    <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
         style={styles.header}
@@ -124,8 +121,11 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
           </Text>
         </View>
       </LinearGradient>
-
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.categoryHeader}>
           <Ionicons
             name="help-circle"
@@ -134,11 +134,9 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
           />
           <Text style={styles.categoryTitle}>{currentCategory.nom}</Text>
         </View>
-
         {currentCategory.description && (
           <Text style={styles.categoryDescription}>{currentCategory.description}</Text>
         )}
-
         {currentCategory.questions.map((question, index) => (
           <View key={question.id} style={styles.questionCard}>
             <View style={styles.questionHeader}>
@@ -150,7 +148,6 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
                 <Text style={styles.required}> *</Text>
               </Text>
             </View>
-
             <View style={styles.answersContainer}>
               {question.answers.map((answer) => {
                 const isSelected = getSelectedAnswer(question.id) === answer.id;
@@ -185,7 +182,6 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
             </View>
           </View>
         ))}
-
         <View style={styles.actions}>
           {currentCategoryIndex > 0 && (
             <Button
@@ -205,7 +201,6 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
           />
         </View>
       </ScrollView>
-
       <AlertModal
         visible={alert.visible}
         type={alert.type}
@@ -213,10 +208,10 @@ export const CorrespondenceScreen: React.FC<CorrespondenceScreenProps> = ({ navi
         message={alert.message}
         onClose={() => setAlert({ ...alert, visible: false })}
       />
-    </View>
+    </SafeAreaView>
+    </SafeAreaProvider>
   );
 };
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -234,8 +229,8 @@ const styles = StyleSheet.create({
     color: COLORS.gray500,
   },
   header: {
-    paddingTop: 60,
-    paddingBottom: SPACING.xl,
+    paddingTop: 30,
+    paddingBottom: SPACING.xs,
     paddingHorizontal: SPACING.lg,
     borderBottomLeftRadius: RADIUS.xxl,
     borderBottomRightRadius: RADIUS.xxl,
