@@ -6,7 +6,7 @@ import { COLORS, FONTS, RADIUS, SPACING, SHADOWS } from '../constants/theme';
 
 interface CardProps {
   children: React.ReactNode;
-  style?: StyleProp<ViewStyle>
+  style?: StyleProp<ViewStyle>;
   gradient?: boolean;
   onPress?: () => void;
 }
@@ -45,22 +45,27 @@ export const Card: React.FC<CardProps> = ({ children, style, gradient = false, o
 };
 
 interface BalanceCardProps {
-  balance: number;
-  equivalentFcfa?: number;
+  soldeFcfa?: number;
+  formations?: Array<{ pack_id: number; pack_nom: string; progression: number }>;
+  totalFormations?: number;
   onDeposit?: () => void;
+  onViewFormations?: () => void;
+  // Rétrocompatibilité
+  balance?: number;
+  equivalentFcfa?: number;
   onTransfer?: () => void;
 }
 
 export const BalanceCard: React.FC<BalanceCardProps> = ({
-  balance,
-  equivalentFcfa,
+  soldeFcfa = 0,
+  formations = [],
+  totalFormations = 0,
   onDeposit,
+  onViewFormations,
   onTransfer,
 }) => {
- 
-  // Valeur par défaut pour éviter l'erreur
-  const safeBalance = balance ?? 0;
-  const safeEquivalentFcfa = equivalentFcfa ?? 0;
+  const formatFcfa = (amount: number) =>
+    amount.toLocaleString('fr-FR', { minimumFractionDigits: 0 }) + ' FCFA';
 
   return (
     <LinearGradient
@@ -70,24 +75,41 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
       style={styles.balanceCard}
     >
       <View style={styles.balanceHeader}>
-        <Text style={styles.balanceLabel}>Mon Solde</Text>
+        <Text style={styles.balanceLabel}>Mon solde</Text>
         <Ionicons name="wallet-outline" size={28} color={COLORS.white} />
       </View>
-      <Text style={styles.balanceAmount}>{safeBalance.toFixed(2)} pts</Text>
-      {equivalentFcfa !== undefined && (
-        <Text style={styles.balanceEquivalent}>
-          ≈ {safeEquivalentFcfa.toLocaleString()} FCFA
-        </Text>
+
+      <Text style={styles.balanceAmount}>{formatFcfa(soldeFcfa)}</Text>
+      <Text style={styles.balanceEquivalent}>
+        {totalFormations === 0
+          ? 'Aucun pack acheté'
+          : `${totalFormations} formation${totalFormations > 1 ? 's' : ''} en cours`}
+      </Text>
+
+      {formations.length > 0 && (
+        <View style={styles.miniProgressContainer}>
+          {formations.slice(0, 2).map((f) => (
+            <View key={f.pack_id} style={styles.miniProgressRow}>
+              <Text style={styles.miniProgressName} numberOfLines={1}>
+                {f.pack_nom}
+              </Text>
+              <View style={styles.miniProgressBar}>
+                <View
+                  style={[styles.miniProgressFill, { width: `${Number(f.progression)}%` }]}
+                />
+              </View>
+              <Text style={styles.miniProgressPct}>{Math.round(Number(f.progression))}%</Text>
+            </View>
+          ))}
+        </View>
       )}
+
       <View style={styles.balanceActions}>
         <TouchableOpacity style={styles.balanceAction} onPress={onDeposit}>
-          <Ionicons name="add-circle" size={24} color={COLORS.white} />
+          <Ionicons name="add-circle" size={22} color={COLORS.white} />
           <Text style={styles.balanceActionText}>Recharger</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.balanceAction} onPress={onTransfer}>
-          <Ionicons name="swap-horizontal" size={24} color={COLORS.white} />
-          <Text style={styles.balanceActionText}>Transférer</Text>
-        </TouchableOpacity>
+        
       </View>
     </LinearGradient>
   );
@@ -136,7 +158,7 @@ interface PackCardProps {
     durees_disponibles?: string[];
     debouches?: string[];
     diplomes_possibles?: string[];
-    is_owned?: boolean; // AJOUT: Indique si le pack est déjà possédé
+    is_owned?: boolean;
   };
   onPress?: () => void;
   isPurchased?: boolean;
@@ -151,39 +173,32 @@ export const PackCard: React.FC<PackCardProps> = ({
   progression,
   recommended = false,
 }) => {
-  // Convertir progression en nombre de manière sécurisée
   const safeProgression = progression != null ? Number(progression) || 0 : 0;
-
-  // MODIFICATION: Utiliser is_owned si isPurchased n'est pas explicitement fourni
   const isOwned = isPurchased || pack.is_owned || false;
 
   const getCategoryName = () => {
     if (!pack.category) return null;
-    
     if (typeof pack.category === 'object' && pack.category !== null && 'nom' in pack.category) {
       return pack.category.nom;
     }
-    
     if (typeof pack.category === 'string') {
       return pack.category;
     }
-    
     return null;
   };
 
   const categoryName = getCategoryName();
 
   return (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={[
-        styles.packCard, 
+        styles.packCard,
         recommended && styles.packCardRecommended,
-        isOwned && styles.packCardOwned // AJOUT: Style spécifique pour les packs possédés
-      ]} 
+        isOwned && styles.packCardOwned,
+      ]}
       onPress={onPress}
       activeOpacity={0.7}
     >
-      {/* Badge recommandé - Position absolue en haut à droite */}
       {recommended && !isOwned && (
         <View style={styles.recommendedBadge}>
           <Ionicons name="star" size={14} color={COLORS.white} />
@@ -191,7 +206,6 @@ export const PackCard: React.FC<PackCardProps> = ({
         </View>
       )}
 
-      {/* AJOUT: Badge "Déjà possédé" */}
       {isOwned && (
         <View style={styles.ownedBadge}>
           <Ionicons name="checkmark-circle" size={14} color={COLORS.white} />
@@ -199,7 +213,6 @@ export const PackCard: React.FC<PackCardProps> = ({
         </View>
       )}
 
-      {/* Image ou placeholder */}
       {pack.image_url ? (
         <Image
           source={{ uri: pack.image_url }}
@@ -215,9 +228,7 @@ export const PackCard: React.FC<PackCardProps> = ({
         </LinearGradient>
       )}
 
-      {/* Content */}
       <View style={styles.packContent}>
-        {/* Header avec badges */}
         <View style={styles.packHeader}>
           {pack.niveau_requis && (
             <View style={styles.packBadge}>
@@ -233,20 +244,17 @@ export const PackCard: React.FC<PackCardProps> = ({
           )}
         </View>
 
-        {/* Titre et catégorie */}
         <Text style={styles.packName} numberOfLines={2}>{pack.nom}</Text>
         {categoryName && (
           <Text style={styles.packCategory}>{categoryName}</Text>
         )}
 
-        {/* Description */}
         {pack.description && (
           <Text style={styles.packDescription} numberOfLines={2}>
             {pack.description}
           </Text>
         )}
 
-        {/* Info Pills */}
         {pack.diplomes_possibles && pack.diplomes_possibles.length > 0 && (
           <View style={styles.pillsContainer}>
             <View style={styles.infoPill}>
@@ -258,7 +266,6 @@ export const PackCard: React.FC<PackCardProps> = ({
           </View>
         )}
 
-        {/* Progress bar si acheté */}
         {isOwned && progression !== undefined && (
           <View style={styles.progressContainer}>
             <View style={styles.progressBar}>
@@ -268,22 +275,22 @@ export const PackCard: React.FC<PackCardProps> = ({
           </View>
         )}
 
-        {/* Footer */}
+        {/* Footer — remplacez la section priceContainer */}
         <View style={styles.packFooter}>
           <View style={styles.priceContainer}>
             <Ionicons name="pricetag" size={18} color={isOwned ? COLORS.gray400 : COLORS.primary} />
             <Text style={[styles.packPrice, isOwned && styles.packPriceOwned]}>
-              {pack.prix_points} pts
+              {isOwned ? 'Acheté' : '10 000 FCFA'}
             </Text>
           </View>
           <View style={styles.actionButton}>
             <Text style={[styles.actionText, isOwned && styles.actionTextOwned]}>
-              {isOwned ? 'Accéder' : 'Voir plus'}
+              {isOwned ? 'Accéder' : 'Acheter'}
             </Text>
-            <Ionicons 
-              name={isOwned ? "play-circle" : "arrow-forward"} 
-              size={16} 
-              color={isOwned ? COLORS.secondary : COLORS.primary} 
+            <Ionicons
+              name={isOwned ? 'play-circle' : 'arrow-forward'}
+              size={16}
+              color={isOwned ? COLORS.secondary : COLORS.primary}
             />
           </View>
         </View>
@@ -388,7 +395,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: COLORS.secondary,
   },
-  // AJOUT: Style pour les packs possédés
   packCardOwned: {
     borderWidth: 2,
     borderColor: COLORS.secondary,
@@ -413,7 +419,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.white,
   },
-  // AJOUT: Badge "Déjà possédé"
   ownedBadge: {
     position: 'absolute',
     top: SPACING.sm,
@@ -437,7 +442,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 150,
   },
-  // AJOUT: Opacité réduite pour l'image des packs possédés
   packImageOwned: {
     opacity: 0.7,
   },
@@ -552,7 +556,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.primary,
   },
-  // AJOUT: Style pour le prix des packs possédés
   packPriceOwned: {
     color: COLORS.gray400,
     textDecorationLine: 'line-through',
@@ -567,8 +570,41 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.primary,
   },
-  // AJOUT: Style pour le texte d'action des packs possédés
   actionTextOwned: {
     color: COLORS.secondary,
+  },
+  miniProgressContainer: {
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  miniProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    marginBottom: 4,
+  },
+  miniProgressName: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.8)',
+    width: 80,
+  },
+  miniProgressBar: {
+    flex: 1,
+    height: 4,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  miniProgressFill: {
+    height: '100%',
+    backgroundColor: COLORS.white,
+    borderRadius: 2,
+  },
+  miniProgressPct: {
+    fontSize: 10,
+    color: COLORS.white,
+    fontWeight: '600',
+    width: 28,
+    textAlign: 'right',
   },
 });

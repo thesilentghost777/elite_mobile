@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,6 @@ import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/theme';
 import { Button, Card, AlertModal } from '../../components';
 import { useCorrespondenceStore } from '../../store/correspondenceStore';
 import { useAuthStore } from '../../store/authStore';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 interface ResultsScreenProps {
   navigation: any;
@@ -28,34 +27,21 @@ export const CorrespondenceResultsScreen: React.FC<ResultsScreenProps> = ({ navi
     chooseProfile,
   } = useCorrespondenceStore();
   const { refreshProfile } = useAuthStore();
-  
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
   const [showAllProfiles, setShowAllProfiles] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [alert, setAlert] = useState<{
     visible: boolean;
     type: 'success' | 'error';
     title: string;
     message: string;
   }>({ visible: false, type: 'error', title: '', message: '' });
-  
-  const hasSubmittedRef = useRef(false);
-  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    isMountedRef.current = true;
-    
-    if (!hasSubmittedRef.current) {
-      fetchResults();
-    }
-
-    return () => {
-      isMountedRef.current = false;
-    };
+    fetchResults();
   }, []);
 
   const handleSelectProfile = async () => {
-    if (selectedProfileId === null) {
+    if (!selectedProfileId) {
       setAlert({
         visible: true,
         type: 'error',
@@ -65,45 +51,17 @@ export const CorrespondenceResultsScreen: React.FC<ResultsScreenProps> = ({ navi
       return;
     }
 
-    // Empêcher les doubles clics
-    if (isSubmitting || hasSubmittedRef.current) {
-      console.log('Soumission déjà en cours, ignoré');
-      return;
-    }
-
-    setIsSubmitting(true);
-    hasSubmittedRef.current = true;
-    
     try {
-      console.log('Début de la soumission du profil:', selectedProfileId);
-      
-      // Appel API pour enregistrer le choix
       await chooseProfile(selectedProfileId);
-      console.log('Profil choisi avec succès, navigation en cours...');
-      
-      // Navigation IMMÉDIATE après le choix réussi
-      navigation.replace('PathChoice');
-      
-      // Rafraîchir en arrière-plan (pas bloquant pour la navigation)
-      refreshProfile().catch(err => {
-        console.warn('Erreur lors du refresh du profil:', err);
-      });
-      
+      await refreshProfile();
+      navigation.replace('PathChoice'); // ✅ CORRECTION ICI - changé de 'PathChoiceScreen' à 'PathChoice'
     } catch (error: any) {
-      console.error('Erreur lors du choix du profil:', error);
-      
-      // Réinitialiser les flags seulement en cas d'erreur
-      if (isMountedRef.current) {
-        hasSubmittedRef.current = false;
-        setIsSubmitting(false);
-        
-        setAlert({
-          visible: true,
-          type: 'error',
-          title: 'Erreur',
-          message: error?.message || 'Erreur lors de la sélection du profil.',
-        });
-      }
+      setAlert({
+        visible: true,
+        type: 'error',
+        title: 'Erreur',
+        message: error.message || 'Erreur lors de la sélection.',
+      });
     }
   };
 
@@ -116,202 +74,189 @@ export const CorrespondenceResultsScreen: React.FC<ResultsScreenProps> = ({ navi
     );
   }
 
+  // Gestion correcte des profils affichés
   const displayProfiles = showAllProfiles ? allProfiles : results;
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.container}>
-        <ScrollView 
-          style={styles.scrollContainer} 
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
-          {/* Header maintenant scrollable et réduit */}
-          <LinearGradient
-            colors={[COLORS.primary, COLORS.primaryLight, COLORS.secondary]}
-            style={styles.header}
+    <View style={styles.container}>
+      <LinearGradient
+        colors={[COLORS.primary, COLORS.primaryLight, COLORS.secondary]}
+        style={styles.header}
+      >
+        <View style={styles.headerIcon}>
+          <Ionicons name="analytics" size={40} color={COLORS.white} />
+        </View>
+        <Text style={styles.title}>Vos Profils Idéaux</Text>
+        <Text style={styles.subtitle}>
+          Basé sur vos réponses, voici les métiers qui vous correspondent le mieux
+        </Text>
+      </LinearGradient>
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Toggle */}
+        <View style={styles.toggleContainer}>
+          <TouchableOpacity
+            style={[
+              styles.toggleButton,
+              !showAllProfiles && styles.toggleButtonActive,
+            ]}
+            onPress={() => setShowAllProfiles(false)}
           >
-            <View style={styles.headerIcon}>
-              <Ionicons name="analytics" size={32} color={COLORS.white} />
-            </View>
-            <Text style={styles.title}>Vos Profils Idéaux</Text>
-            <Text style={styles.subtitle}>
-              Basé sur vos réponses
+            <Ionicons
+              name="star"
+              size={18}
+              color={!showAllProfiles ? COLORS.white : COLORS.primary}
+            />
+            <Text
+              style={[
+                styles.toggleText,
+                !showAllProfiles && styles.toggleTextActive,
+              ]}
+            >
+              Recommandés ({results.length})
             </Text>
-          </LinearGradient>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.toggleButton,
+              showAllProfiles && styles.toggleButtonActive,
+            ]}
+            onPress={() => setShowAllProfiles(true)}
+          >
+            <Ionicons
+              name="list"
+              size={18}
+              color={showAllProfiles ? COLORS.white : COLORS.primary}
+            />
+            <Text
+              style={[
+                styles.toggleText,
+                showAllProfiles && styles.toggleTextActive,
+              ]}
+            >
+              Tous les profils ({allProfiles.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-          <View style={styles.content}>
-            {/* Toggle */}
-            <View style={styles.toggleContainer}>
-              <TouchableOpacity
+        {/* Profiles */}
+        {displayProfiles.map((item, index) => {
+          // Vérifier si c'est un ProfileResult ou un CareerProfile
+          const profile = 'profile' in item ? item.profile : item;
+          const score = 'score' in item && typeof item.score === 'number' ? item.score : null;
+          const rank = 'rank' in item && typeof item.rank === 'number' ? item.rank : null;
+          const isSelected = selectedProfileId === profile.id;
+
+          return (
+            <TouchableOpacity
+              key={profile.id}
+              onPress={() => setSelectedProfileId(profile.id)}
+            >
+              <Card
                 style={[
-                  styles.toggleButton,
-                  !showAllProfiles && styles.toggleButtonActive,
+                  styles.profileCard,
+                  isSelected && styles.profileCardSelected,
                 ]}
-                onPress={() => setShowAllProfiles(false)}
               >
-                <Ionicons
-                  name="star"
-                  size={18}
-                  color={!showAllProfiles ? COLORS.white : COLORS.primary}
-                />
-                <Text
-                  style={[
-                    styles.toggleText,
-                    !showAllProfiles && styles.toggleTextActive,
-                  ]}
-                >
-                  Recommandés ({results.length})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.toggleButton,
-                  showAllProfiles && styles.toggleButtonActive,
-                ]}
-                onPress={() => setShowAllProfiles(true)}
-              >
-                <Ionicons
-                  name="list"
-                  size={18}
-                  color={showAllProfiles ? COLORS.white : COLORS.primary}
-                />
-                <Text
-                  style={[
-                    styles.toggleText,
-                    showAllProfiles && styles.toggleTextActive,
-                  ]}
-                >
-                  Tous les profils ({allProfiles.length})
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Profiles */}
-            {displayProfiles.map((item, index) => {
-              const profile = 'profile' in item ? item.profile : item;
-              const score = 'score' in item && typeof item.score === 'number' ? item.score : null;
-              const rank = 'rank' in item && typeof item.rank === 'number' ? item.rank : null;
-              
-              const profileId = Number(profile.id);
-              const isSelected = selectedProfileId === profileId;
-
-              return (
-                <TouchableOpacity
-                  key={profile.id}
-                  onPress={() => setSelectedProfileId(profileId)}
-                  disabled={isSubmitting}
-                  activeOpacity={0.7}
-                >
-                  <Card
+                <View style={styles.profileHeader}>
+                  {!showAllProfiles && rank !== null && (
+                    <View style={styles.rankBadge}>
+                      <Text style={styles.rankText}>#{rank}</Text>
+                    </View>
+                  )}
+                  {score !== null && (
+                    <View style={styles.scoreBadge}>
+                      <Ionicons name="trending-up" size={14} color={COLORS.secondary} />
+                      <Text style={styles.scoreText}>{score.toFixed(0)}%</Text>
+                    </View>
+                  )}
+                  <View
                     style={[
-                      styles.profileCard,
-                      isSelected && styles.profileCardSelected,
+                      styles.selectIndicator,
+                      isSelected && styles.selectIndicatorSelected,
                     ]}
                   >
-                    <View style={styles.profileHeader}>
-                      {!showAllProfiles && rank !== null && (
-                        <View style={styles.rankBadge}>
-                          <Text style={styles.rankText}>#{rank}</Text>
-                        </View>
-                      )}
-                      {score !== null && (
-                        <View style={styles.scoreBadge}>
-                          <Ionicons name="trending-up" size={14} color={COLORS.secondary} />
-                          <Text style={styles.scoreText}>{score.toFixed(0)}%</Text>
-                        </View>
-                      )}
-                      <View
-                        style={[
-                          styles.selectIndicator,
-                          isSelected && styles.selectIndicatorSelected,
-                        ]}
-                      >
-                        {isSelected && (
-                          <Ionicons name="checkmark" size={16} color={COLORS.white} />
-                        )}
-                      </View>
+                    {isSelected && (
+                      <Ionicons name="checkmark" size={16} color={COLORS.white} />
+                    )}
+                  </View>
+                </View>
+
+                <Text style={styles.profileName}>{profile.nom}</Text>
+                <View style={styles.profileMeta}>
+                  <View style={styles.metaItem}>
+                    <Ionicons name="folder" size={14} color={COLORS.gray400} />
+                    <Text style={styles.metaText}>{profile.secteur}</Text>
+                  </View>
+                  <View style={styles.metaItem}>
+                    <Ionicons name="school" size={14} color={COLORS.gray400} />
+                    <Text style={styles.metaText}>{profile.niveau_minimum}</Text>
+                  </View>
+                  {profile.is_cfpam && (
+                    <View style={[styles.metaItem, styles.cfpamBadge]}>
+                      <Ionicons name="shield-checkmark" size={14} color={COLORS.success} />
+                      <Text style={[styles.metaText, { color: COLORS.success }]}>CFPAM</Text>
                     </View>
+                  )}
+                </View>
 
-                    <Text style={styles.profileName}>{profile.nom}</Text>
+                {profile.description && (
+                  <Text style={styles.profileDescription} numberOfLines={3}>
+                    {profile.description}
+                  </Text>
+                )}
 
-                    <View style={styles.profileMeta}>
-                      <View style={styles.metaItem}>
-                        <Ionicons name="folder" size={14} color={COLORS.gray400} />
-                        <Text style={styles.metaText}>{profile.secteur}</Text>
+                {profile.debouches && profile.debouches.length > 0 && (
+                  <View style={styles.debouchesContainer}>
+                    <Text style={styles.debouchesTitle}>Débouchés:</Text>
+                    {profile.debouches.slice(0, 3).map((debouche: string, i: number) => (
+                      <View key={`${profile.id}-debouche-${i}-${debouche}`} style={styles.deboucheBadge}>
+                        <Text style={styles.deboucheText}>{debouche}</Text>
                       </View>
-                      <View style={styles.metaItem}>
-                        <Ionicons name="school" size={14} color={COLORS.gray400} />
-                        <Text style={styles.metaText}>{profile.niveau_minimum}</Text>
-                      </View>
-                      {profile.is_cfpam && (
-                        <View style={[styles.metaItem, styles.cfpamBadge]}>
-                          <Ionicons name="shield-checkmark" size={14} color={COLORS.success} />
-                          <Text style={[styles.metaText, { color: COLORS.success }]}>CFPAM</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    {profile.description && (
-                      <Text style={styles.profileDescription} numberOfLines={3}>
-                        {profile.description}
+                    ))}
+                    {profile.debouches.length > 3 && (
+                      <Text style={styles.moreText}>
+                        +{profile.debouches.length - 3} autres
                       </Text>
                     )}
+                  </View>
+                )}
+              </Card>
+            </TouchableOpacity>
+          );
+        })}
 
-                    {profile.debouches && profile.debouches.length > 0 && (
-                      <View style={styles.debouchesContainer}>
-                        <Text style={styles.debouchesTitle}>Débouchés:</Text>
-                        {profile.debouches.slice(0, 3).map((debouche: string, i: number) => (
-                          <View key={`${profile.id}-debouche-${i}-${debouche}`} style={styles.deboucheBadge}>
-                            <Text style={styles.deboucheText}>{debouche}</Text>
-                          </View>
-                        ))}
-                        {profile.debouches.length > 3 && (
-                          <Text style={styles.moreText}>
-                            +{profile.debouches.length - 3} autres
-                          </Text>
-                        )}
-                      </View>
-                    )}
-                  </Card>
-                </TouchableOpacity>
-              );
-            })}
-
-            {displayProfiles.length === 0 && (
-              <View style={styles.emptyContainer}>
-                <Ionicons name="search-outline" size={60} color={COLORS.gray300} />
-                <Text style={styles.emptyText}>Aucun profil disponible</Text>
-              </View>
-            )}
-
-            {/* Action Button */}
-            <View style={styles.actionContainer}>
-              <Button
-                title={isSubmitting ? "Enregistrement..." : "Choisir ce profil"}
-                onPress={handleSelectProfile}
-                loading={isSubmitting}
-                gradient
-                disabled={selectedProfileId === null || isSubmitting}
-                style={styles.actionButton}
-              />
-              <Text style={styles.hint}>
-                Vous pourrez consulter la roadmap de ce profil
-              </Text>
-            </View>
+        {displayProfiles.length === 0 && (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="search-outline" size={60} color={COLORS.gray300} />
+            <Text style={styles.emptyText}>Aucun profil disponible</Text>
           </View>
-        </ScrollView>
+        )}
 
-        <AlertModal
-          visible={alert.visible}
-          type={alert.type}
-          title={alert.title}
-          message={alert.message}
-          onClose={() => setAlert({ ...alert, visible: false })}
-        />
-      </SafeAreaView>
-    </SafeAreaProvider>
+        {/* Action Button */}
+        <View style={styles.actionContainer}>
+          <Button
+            title="Choisir ce profil"
+            onPress={handleSelectProfile}
+            loading={isLoading}
+            gradient
+            disabled={!selectedProfileId}
+            style={styles.actionButton}
+          />
+          <Text style={styles.hint}>
+            Vous pourrez consulter la roadmap de ce profil
+          </Text>
+        </View>
+      </ScrollView>
+
+      <AlertModal
+        visible={alert.visible}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+        onClose={() => setAlert({ ...alert, visible: false })}
+      />
+    </View>
   );
 };
 
@@ -319,12 +264,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-  },
-  scrollContainer: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
   },
   loadingContainer: {
     flex: 1,
@@ -338,33 +277,33 @@ const styles = StyleSheet.create({
     color: COLORS.gray500,
   },
   header: {
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.lg,
+    paddingTop: 60,
+    paddingBottom: SPACING.xl,
     paddingHorizontal: SPACING.lg,
     alignItems: 'center',
-    borderBottomLeftRadius: RADIUS.xl,
-    borderBottomRightRadius: RADIUS.xl,
+    borderBottomLeftRadius: RADIUS.xxl,
+    borderBottomRightRadius: RADIUS.xxl,
   },
   headerIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
   },
   title: {
-    fontSize: FONTS.sizes.xl,
+    fontSize: FONTS.sizes.xxl,
     fontWeight: 'bold',
     color: COLORS.white,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: FONTS.sizes.sm,
-    color: 'rgba(255,255,255,0.85)',
+    fontSize: FONTS.sizes.md,
+    color: 'rgba(255,255,255,0.8)',
     textAlign: 'center',
-    marginTop: SPACING.xs,
+    marginTop: SPACING.sm,
   },
   content: {
     flex: 1,

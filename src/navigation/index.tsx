@@ -1,8 +1,5 @@
-// ============================================
-// navigation/index.tsx - Version avec Bibliothèque & Forum (menu statique)
-// ============================================
-
-import React from 'react';
+// navigation/index.tsx - Version avec système Trial 10 minutes
+import React, { useState, useCallback } from 'react';
 import { View, Platform, StatusBar } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
@@ -50,127 +47,187 @@ import { FAQScreen } from '../screens/other/FAQScreen';
 import { JobsScreen } from '../screens/other/JobsScreen';
 import { ContestsScreen } from '../screens/other/ContestsScreen';
 
+// ── TRIAL SYSTEM ─────────────────────────────────────────────
+import { useTrialStore } from '../store/trialStore';
+import { useTrialTimer } from '../hooks/useTrialTimer';
+import { ActivateAccountModal } from '../components/ActivateAccountModal';
+import { TrialBlockScreen } from '../screens/trial/TrialBlockScreen';
+
 const Stack = createNativeStackNavigator();
 const Tab = createMaterialTopTabNavigator();
 
-// Calcul de la hauteur de la status bar
 const STATUS_BAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const SAFE_TOP_PADDING = STATUS_BAR_HEIGHT + 10;
 
-/**
- * Navigation par onglets en haut (Top Tabs) - Menu statique avec 5 onglets
- */
-const TabNavigator = () => (
-  <View style={{ flex: 1, paddingTop: SAFE_TOP_PADDING, backgroundColor: COLORS.white }}>
-    <Tab.Navigator
-      screenOptions={{
-        tabBarStyle: {
-          backgroundColor: COLORS.white,
-          elevation: 4,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.08,
-          shadowRadius: 4,
-          height: 62,
-        },
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.gray400,
-        tabBarIndicatorStyle: {
-          backgroundColor: COLORS.primary,
-          height: 3,
-        },
-        tabBarLabelStyle: {
-          fontWeight: '600',
-          fontSize: 10,
-          textTransform: 'none',
-          marginTop: 1,
-        },
-        tabBarItemStyle: {
-          paddingVertical: 6,
-        },
-        tabBarPressColor: COLORS.primary + '15',
-        tabBarPressOpacity: 0.8,
-        swipeEnabled: true,
-        tabBarScrollEnabled: false, // Menu statique
-      }}
-    >
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        options={{
-          tabBarLabel: 'Accueil',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'home' : 'home-outline'}
-              size={20}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Packs"
-        component={PacksScreen}
-        options={{
-          tabBarLabel: 'Formations',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'book' : 'book-outline'}
-              size={20}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="MyPacks"
-        component={MyPacksScreen}
-        options={{
-          tabBarLabel: 'Mes cours',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'school' : 'school-outline'}
-              size={20}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Library"
-        component={LibraryScreen}
-        options={{
-          tabBarLabel: 'Biblio',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'library' : 'library-outline'}
-              size={20}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Roadmap"
-        component={RoadmapScreen}
-        options={{
-          tabBarLabel: 'Roadmap',
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons
-              name={focused ? 'map' : 'map-outline'}
-              size={20}
-              color={color}
-            />
-          ),
-        }}
-      />
-    </Tab.Navigator>
-  </View>
-);
+// ─────────────────────────────────────────────────────────────
+// HOC : enveloppe un écran de tab et le bloque si trial expiré
+// ─────────────────────────────────────────────────────────────
+const withTrialGuard = (
+  WrappedScreen: React.ComponentType<any>,
+  tabName: string,
+  tabIcon: string
+) => {
+  return (props: any) => {
+    const { accountActivated, trialExpired } = useTrialStore();
+    const [showModal, setShowModal] = useState(false);
 
-/**
- * Navigateur d'authentification
- */
+    if (!accountActivated && trialExpired) {
+      return (
+        <>
+          <TrialBlockScreen
+            tabName={tabName}
+            tabIcon={tabIcon}
+            onActivatePress={() => setShowModal(true)}
+          />
+          <ActivateAccountModal
+            visible={showModal}
+            dismissable={true}
+            onClose={() => setShowModal(false)}
+            onActivated={() => setShowModal(false)}
+            navigation={props.navigation}
+          />
+        </>
+      );
+    }
+
+    return <WrappedScreen {...props} />;
+  };
+};
+
+// Versions des tabs avec protection trial
+// ✅ Roadmap et Bibliothèque retirées — plus bloquées
+const GuardedPacksScreen = withTrialGuard(PacksScreen, 'Formations', 'book');
+const GuardedMyPacksScreen = withTrialGuard(MyPacksScreen, 'Mes cours', 'school');
+
+// ─────────────────────────────────────────────────────────────
+// TabNavigator — le cœur du système de blocage
+// ─────────────────────────────────────────────────────────────
+const TabNavigator = ({ navigation }: { navigation: any }) => {
+  const [showActivateModal, setShowActivateModal] = useState(false);
+
+  // ⬇️ C'est ici que le timer est lancé — au niveau du TabNavigator
+  useTrialTimer();
+
+  return (
+    <View style={{ flex: 1, paddingTop: SAFE_TOP_PADDING, backgroundColor: COLORS.white }}>
+      <Tab.Navigator
+        screenOptions={{
+          tabBarStyle: {
+            backgroundColor: COLORS.white,
+            elevation: 4,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.08,
+            shadowRadius: 4,
+            height: 62,
+          },
+          tabBarActiveTintColor: COLORS.primary,
+          tabBarInactiveTintColor: '#555555',
+          tabBarIndicatorStyle: {
+            backgroundColor: COLORS.primary,
+            height: 3,
+          },
+          tabBarLabelStyle: {
+            fontWeight: '600',
+            fontSize: 10,
+            textTransform: 'none',
+            marginTop: 1,
+          },
+          tabBarItemStyle: {
+            paddingVertical: 6,
+          },
+          tabBarPressColor: COLORS.primary + '15',
+          tabBarPressOpacity: 0.8,
+          swipeEnabled: true,
+          tabBarScrollEnabled: false,
+        }}
+      >
+        {/* ✅ Dashboard — TOUJOURS accessible (contient le modal d'activation) */}
+        <Tab.Screen
+          name="Dashboard"
+          options={{
+            tabBarLabel: 'Accueil',
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons name={focused ? 'home' : 'home-outline'} size={20} color={color} />
+            ),
+          }}
+        >
+          {(props) => (
+            <>
+              <DashboardScreen
+                {...props}
+                onActivatePress={() => setShowActivateModal(true)}
+              />
+              {/* Modal global d'activation, accessible depuis Dashboard */}
+              <ActivateAccountModal
+                visible={showActivateModal}
+                dismissable={true}
+                onClose={() => setShowActivateModal(false)}
+                onActivated={() => {
+                  setShowActivateModal(false);
+                }}
+                navigation={navigation}
+              />
+            </>
+          )}
+        </Tab.Screen>
+
+        {/* 🔒 Formations — bloqué si trial expiré */}
+        <Tab.Screen
+          name="Packs"
+          component={GuardedPacksScreen}
+          options={{
+            tabBarLabel: 'Formations',
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons name={focused ? 'book' : 'book-outline'} size={20} color={color} />
+            ),
+          }}
+        />
+
+        {/* 🔒 Mes cours — bloqué si trial expiré */}
+        <Tab.Screen
+          name="MyPacks"
+          component={GuardedMyPacksScreen}
+          options={{
+            tabBarLabel: 'Mes cours',
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons name={focused ? 'school' : 'school-outline'} size={20} color={color} />
+            ),
+          }}
+        />
+
+        {/* ✅ Bibliothèque — TOUJOURS accessible (plus bloquée) */}
+        <Tab.Screen
+          name="Library"
+          component={LibraryScreen}
+          options={{
+            tabBarLabel: 'Biblio',
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons name={focused ? 'library' : 'library-outline'} size={20} color={color} />
+            ),
+          }}
+        />
+
+        {/* ✅ Roadmap — TOUJOURS accessible (plus bloquée) */}
+        <Tab.Screen
+          name="Roadmap"
+          component={RoadmapScreen}
+          options={{
+            tabBarLabel: 'Roadmap',
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons name={focused ? 'map' : 'map-outline'} size={20} color={color} />
+            ),
+          }}
+        />
+      </Tab.Navigator>
+    </View>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────
+// Navigateurs Auth, Correspondence, Main (inchangés sauf TabNavigator)
+// ─────────────────────────────────────────────────────────────
+
 export const AuthNavigator = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="Welcome" component={WelcomeScreen} />
@@ -179,9 +236,6 @@ export const AuthNavigator = () => (
   </Stack.Navigator>
 );
 
-/**
- * Navigateur pour le questionnaire de correspondance et choix de parcours
- */
 interface CorrespondenceNavigatorProps {
   initialScreen?: 'Correspondence' | 'CorrespondenceResults' | 'PathChoice';
 }
@@ -194,42 +248,31 @@ export const CorrespondenceNavigator = ({
     initialRouteName={initialScreen}
   >
     <Stack.Screen name="Correspondence" component={CorrespondenceScreen} />
-    <Stack.Screen
-      name="CorrespondenceResults"
-      component={CorrespondenceResultsScreen}
-    />
+    <Stack.Screen name="CorrespondenceResults" component={CorrespondenceResultsScreen} />
     <Stack.Screen name="PathChoice" component={PathChoiceScreen} />
   </Stack.Navigator>
 );
 
-/**
- * Navigateur principal de l'application (après authentification complète)
- */
 export const MainNavigator = () => (
-  <Stack.Navigator 
-    screenOptions={{ 
+  <Stack.Navigator
+    screenOptions={{
       headerShown: false,
       animation: 'slide_from_right',
     }}
   >
-    {/* Onglets principaux en haut */}
+    {/* Onglets principaux — contient useTrialTimer */}
     <Stack.Screen name="MainTabs" component={TabNavigator} />
 
     {/* Profile */}
-    <Stack.Screen 
-      name="Profile" 
+    <Stack.Screen
+      name="Profile"
       component={ProfileScreen}
-      options={{
-        animation: 'slide_from_bottom',
-      }}
+      options={{ animation: 'slide_from_bottom' }}
     />
 
-    {/* Correspondence (au cas où on y revient) */}
+    {/* Correspondence */}
     <Stack.Screen name="Correspondence" component={CorrespondenceScreen} />
-    <Stack.Screen
-      name="CorrespondenceResults"
-      component={CorrespondenceResultsScreen}
-    />
+    <Stack.Screen name="CorrespondenceResults" component={CorrespondenceResultsScreen} />
     <Stack.Screen name="PathChoice" component={PathChoiceScreen} />
 
     {/* Course Screens */}
@@ -240,7 +283,7 @@ export const MainNavigator = () => (
     <Stack.Screen name="Lesson" component={LessonScreen} />
     <Stack.Screen name="Quiz" component={QuizScreen} />
 
-    {/* Wallet Screens */}
+    {/* Wallet Screens — Deposit toujours accessible pour recharger avant activation */}
     <Stack.Screen name="Wallet" component={WalletScreen} />
     <Stack.Screen name="Deposit" component={DepositScreen} />
     <Stack.Screen name="CashCode" component={CashCodeScreen} />

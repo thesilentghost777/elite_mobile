@@ -1,7 +1,8 @@
 import axios, { AxiosInstance } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const BASE_URL = 'http://192.168.1.166:8000/api';
+//const BASE_URL = 'https://elite.supahuman.site/api';
+const BASE_URL = 'http://10.120.59.131:8000/api';
 
 class ApiService {
   private api: AxiosInstance;
@@ -9,48 +10,40 @@ class ApiService {
   constructor() {
     this.api = axios.create({
       baseURL: BASE_URL,
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
     });
 
     this.api.interceptors.request.use(async (config) => {
       const token = await SecureStore.getItemAsync('auth_token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+      if (token) config.headers.Authorization = `Bearer ${token}`;
       return config;
     });
 
     this.api.interceptors.response.use(
       (response) => response,
       async (error) => {
-        if (error.response?.status === 401) {
-          await SecureStore.deleteItemAsync('auth_token');
-        }
+        if (error.response?.status === 401) await SecureStore.deleteItemAsync('auth_token');
         return Promise.reject(error);
       }
     );
   }
 
   // ============ WALLET & PAYMENT ============
-  
+
   async getBalance() {
     return this.api.get('/wallet/balance');
   }
 
-  /**
-   * Initier un dépôt via MoneyFusion
-   * Retourne l'URL de paiement à ouvrir dans une WebView
-   */
+  /** Initier le paiement d'un pack (10 000 FCFA via MoneyFusion) */
+  async initiatePackPayment(pack_id: number) {
+    return this.api.post('/payment/initiate-pack', { pack_id });
+  }
+
+  /** Initier un dépôt pour activation de compte */
   async initiateDeposit(montant_fcfa: number) {
     return this.api.post('/payment/initiate-deposit', { montant_fcfa });
   }
 
-  /**
-   * Vérifier le statut d'un paiement
-   */
   async checkPaymentStatus(payment_token: string) {
     return this.api.post('/payment/check-status', { payment_token });
   }
@@ -59,19 +52,12 @@ class ApiService {
     return this.api.post('/wallet/use-cash-code', { code });
   }
 
-  async findUser(telephone: string) {
-    return this.api.post('/wallet/find-user', { telephone });
-  }
-
-  async transfer(telephone: string, points: number, motif?: string) {
-    return this.api.post('/wallet/transfer', { telephone, points, motif });
-  }
-
   async getTransactions(params?: { type?: string; page?: number }) {
     return this.api.get('/wallet/transactions', { params });
   }
 
   // ============ AUTH ============
+
   async register(data: {
     nom: string;
     prenom: string;
@@ -81,7 +67,7 @@ class ApiService {
     ville: string;
     password: string;
     password_confirmation: string;
-    referral_code: string;
+    referral_code?: string;
   }) {
     return this.api.post('/auth/register', data);
   }
@@ -115,6 +101,7 @@ class ApiService {
   }
 
   // ============ CORRESPONDENCE ============
+
   async getCorrespondenceQuestions() {
     return this.api.get('/correspondence/questions');
   }
@@ -136,6 +123,7 @@ class ApiService {
   }
 
   // ============ PROFILES & ROADMAPS ============
+
   async getProfiles(params?: { secteur?: string; is_cfpam?: boolean }) {
     return this.api.get('/profiles', { params });
   }
@@ -157,6 +145,7 @@ class ApiService {
   }
 
   // ============ COURSES & PACKS ============
+
   async getCategories() {
     return this.api.get('/categories');
   }
@@ -173,8 +162,9 @@ class ApiService {
     return this.api.get('/packs/recommended');
   }
 
+  /** Acheter un pack — initie le paiement MoneyFusion */
   async purchasePack(id: number) {
-    return this.api.post(`/packs/${id}/purchase`);
+    return this.initiatePackPayment(id);
   }
 
   async getMyPacks() {
@@ -218,6 +208,7 @@ class ApiService {
   }
 
   // ============ REFERRAL ============
+
   async getMyReferralCode() {
     return this.api.get('/referral/my-code');
   }
@@ -232,6 +223,32 @@ class ApiService {
 
   async getMyParrain() {
     return this.api.get('/referral/my-parrain');
+  }
+
+  async createReferralProject(nom: string, pack_id: number, palier_cible: number) {
+    return this.api.post('/referral/create-project', { nom, pack_id, palier_cible });
+  }
+
+  async requestWithdrawal() {
+    return this.api.post('/referral/request-withdrawal');
+  }
+
+  async confirmWithdrawal(goal_id: number) {
+    return this.api.post('/referral/confirm-withdrawal', { goal_id });
+  }
+
+  // ============ TRIAL / ACTIVATION ============
+
+  async getTrialStatus() {
+    return this.api.get('/trial/status');
+  }
+
+  async startTrial() {
+    return this.api.post('/trial/start');
+  }
+
+  async activateAccount() {
+    return this.api.post('/trial/activate');
   }
 }
 

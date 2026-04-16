@@ -19,8 +19,11 @@ interface RegisterScreenProps {
   navigation: any;
 }
 
-const DIPLOMES = ['BEPC', 'Probatoire', 'BAC', 'Licence', 'Master'];
-
+const NIVEAUX = [
+  { value: 'primaire', label: 'Niveau Primaire' },
+  { value: 'secondaire', label: 'Niveau Secondaire' },
+  { value: 'universitaire', label: 'Niveau Universitaire' },
+];
 export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) => {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -173,47 +176,47 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
   );
 
   const renderStep2 = () => (
-    <>
-      <Text style={styles.label}>Dernier diplôme obtenu</Text>
-      <View style={styles.diplomeGrid}>
-        {DIPLOMES.map((diplome) => (
-          <TouchableOpacity
-            key={diplome}
+  <>
+    <Text style={styles.label}>Niveau d'études</Text>
+    <View style={styles.diplomeGrid}>
+      {NIVEAUX.map((niveau) => (
+        <TouchableOpacity
+          key={niveau.value}
+          style={[
+            styles.diplomeItem,
+            formData.dernier_diplome === niveau.value && styles.diplomeItemSelected,
+          ]}
+          onPress={() => updateForm('dernier_diplome', niveau.value)}
+        >
+          <Ionicons
+            name={formData.dernier_diplome === niveau.value ? 'checkmark-circle' : 'school-outline'}
+            size={24}
+            color={formData.dernier_diplome === niveau.value ? COLORS.white : COLORS.primary}
+          />
+          <Text
             style={[
-              styles.diplomeItem,
-              formData.dernier_diplome === diplome && styles.diplomeItemSelected,
+              styles.diplomeText,
+              formData.dernier_diplome === niveau.value && styles.diplomeTextSelected,
             ]}
-            onPress={() => updateForm('dernier_diplome', diplome)}
           >
-            <Ionicons
-              name={formData.dernier_diplome === diplome ? 'checkmark-circle' : 'school-outline'}
-              size={24}
-              color={formData.dernier_diplome === diplome ? COLORS.white : COLORS.primary}
-            />
-            <Text
-              style={[
-                styles.diplomeText,
-                formData.dernier_diplome === diplome && styles.diplomeTextSelected,
-              ]}
-            >
-              {diplome}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      {errors.dernier_diplome && <Text style={styles.error}>{errors.dernier_diplome}</Text>}
+            {niveau.label}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+    {errors.dernier_diplome && <Text style={styles.error}>{errors.dernier_diplome}</Text>}
 
-      <Input
-        label="Ville de résidence"
-        placeholder="Ex: Douala, Yaoundé..."
-        value={formData.ville}
-        onChangeText={(v) => updateForm('ville', v)}
-        icon="location-outline"
-        error={errors.ville}
-        style={{ marginTop: SPACING.lg }}
-      />
-    </>
-  );
+    <Input
+      label="Ville de résidence"
+      placeholder="Ex: Douala, Yaoundé..."
+      value={formData.ville}
+      onChangeText={(v) => updateForm('ville', v)}
+      icon="location-outline"
+      error={errors.ville}
+      style={{ marginTop: SPACING.lg }}
+    />
+  </>
+);
 
   const renderStep3 = () => (
     <>

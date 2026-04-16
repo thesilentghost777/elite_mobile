@@ -21,31 +21,41 @@ interface PathChoiceScreenProps {
 
 const PATH_OPTIONS = [
   {
-    mode: 'en_ligne' as const,
-    title: 'Formation en ligne',
-    description: 'Suivez vos cours directement sur Elite 2.0 avec des vidéos, quiz et supports interactifs.',
-    icon: 'laptop-outline',
-    features: ['Cours vidéo', 'Quiz interactifs', 'Supports PDF', 'Suivi de progression'],
-    recommended: true,
+    mode: 'bourse' as const,
+    title: 'Obtenir une bourse',
+    description:
+      "Bénéficiez d'une aide financière pour votre formation. Vous pourrez soumettre votre demande de bourse depuis votre tableau de bord.",
+    icon: 'gift-outline',
+    features: [
+      'Réduction sur les frais de formation',
+      'Accompagnement personnalisé',
+      'Formation présentielle & en ligne',
+      'Demande de bourse depuis le Dashboard',
+    ],
+    badge: 'Aide financière',
+    badgeIcon: 'star',
+    badgeColor: '#F59E0B',
   },
   {
-    mode: 'presentiel' as const,
-    title: 'Formation en présentiel & en ligne',
-    description: 'Rejoignez un centre de formation CFPAM pour une formation pratique sur place.',
-    icon: 'school-outline',
-    features: ['Cours pratiques', 'Encadrement direct', 'Ateliers', 'Networking'],
-  },
-  {
-    mode: 'externe' as const,
-    title: 'Parcours externe',
-    description: 'Suivez la roadmap de manière indépendante avec vos propres ressources.',
-    icon: 'compass-outline',
-    features: ['Flexibilité totale', 'Auto-formation', 'Roadmap guidée', 'Rythme personnel'],
+    mode: 'standard' as const,
+    title: 'Parcours standard',
+    description:
+      'Accédez directement à la formation aux prix standard. Formation présentielle et en ligne incluse.',
+    icon: 'rocket-outline',
+    features: [
+      'Accès immédiat à la formation',
+      'Cours vidéo & présentiel',
+      'Supports PDF & quiz interactifs',
+      'Suivi de progression',
+    ],
+    badge: null,
+    badgeIcon: null,
+    badgeColor: null,
   },
 ];
 
 export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }) => {
-  const [selectedMode, setSelectedMode] = useState<'en_ligne' | 'presentiel' | 'externe' | null>(null);
+  const [selectedMode, setSelectedMode] = useState<'bourse' | 'standard' | null>(null);
   const { choosePath, isLoading } = useCorrespondenceStore();
   const { refreshProfile } = useAuthStore();
 
@@ -55,6 +65,21 @@ export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }
     title: string;
     message: string;
   }>({ visible: false, type: 'error', title: '', message: '' });
+
+  const navigateToRoadmap = () => {
+    navigation.reset({
+      index: 0,
+      routes: [
+        {
+          name: 'MainTabs',
+          state: {
+            routes: [{ name: 'Roadmap' }],
+            index: 0,
+          },
+        },
+      ],
+    });
+  };
 
   const handleConfirm = async () => {
     if (!selectedMode) {
@@ -68,22 +93,19 @@ export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }
     }
 
     try {
-      await choosePath(selectedMode);
+      // Les deux options enregistrent "presentiel" en backoffice (présentiel & en ligne)
+      await choosePath('presentiel');
       await refreshProfile();
-      
+
       setAlert({
         visible: true,
         type: 'success',
         title: 'Parcours configuré',
-        message: 'Votre mode de parcours a été enregistré avec succès !',
+        message: 'Votre parcours a été enregistré avec succès !',
       });
-      
-      // Navigation vers l'application principale après succès
+
       setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'MainTabs' }], // ✅ Changé de 'Main' à 'MainTabs'
-        });
+        navigateToRoadmap();
       }, 1500);
     } catch (error: any) {
       setAlert({
@@ -106,131 +128,137 @@ export const PathChoiceScreen: React.FC<PathChoiceScreenProps> = ({ navigation }
 
   return (
     <SafeAreaProvider>
-        <SafeAreaView style={styles.container}>
-      <LinearGradient
-        colors={[COLORS.primary, COLORS.primaryLight]}
-        style={styles.header}
-      >
-        <View style={styles.headerIcon}>
-          <Ionicons name="map-outline" size={40} color={COLORS.white} />
-        </View>
-        <Text style={styles.title}>Mode de Parcours</Text>
-        <Text style={styles.subtitle}>
-          Comment souhaitez-vous suivre votre formation ?
-        </Text>
-      </LinearGradient>
+      <SafeAreaView style={styles.container}>
+        <LinearGradient
+          colors={[COLORS.primary, COLORS.primaryLight]}
+          style={styles.header}
+        >
+          <View style={styles.headerIcon}>
+            <Ionicons name="map-outline" size={40} color={COLORS.white} />
+          </View>
+          <Text style={styles.title}>Mode de Parcours</Text>
+          <Text style={styles.subtitle}>
+            Comment souhaitez-vous suivre votre formation ?
+          </Text>
+        </LinearGradient>
 
-      <ScrollView 
-        style={styles.content}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {PATH_OPTIONS.map((option) => {
-          const isSelected = selectedMode === option.mode;
-          return (
-            <TouchableOpacity
-              key={option.mode}
-              onPress={() => setSelectedMode(option.mode)}
-              activeOpacity={0.7}
-            >
-              <Card
-                style={
-                  isSelected
-                    ? { ...styles.optionCard, ...styles.optionCardSelected }
-                    : styles.optionCard
-                }
+        <ScrollView
+          style={styles.content}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {PATH_OPTIONS.map((option) => {
+            const isSelected = selectedMode === option.mode;
+            return (
+              <TouchableOpacity
+                key={option.mode}
+                onPress={() => setSelectedMode(option.mode)}
+                activeOpacity={0.7}
               >
-                <View style={styles.optionHeader}>
-                  <View
-                    style={[
-                      styles.optionIcon,
-                      isSelected && styles.optionIconSelected,
-                    ]}
-                  >
-                    <Ionicons
-                      name={option.icon as any}
-                      size={28}
-                      color={isSelected ? COLORS.white : COLORS.primary}
-                    />
-                  </View>
-                  {option.recommended && (
-                    <View style={styles.recommendedBadge}>
-                      <Ionicons name="star" size={12} color={COLORS.white} />
-                      <Text style={styles.recommendedText}>Recommandé</Text>
-                    </View>
-                  )}
-                  <View
-                    style={[
-                      styles.selectIndicator,
-                      isSelected && styles.selectIndicatorSelected,
-                    ]}
-                  >
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={16} color={COLORS.white} />
-                    )}
-                  </View>
-                </View>
-
-                <Text style={styles.optionTitle}>{option.title}</Text>
-                <Text style={styles.optionDescription}>{option.description}</Text>
-
-                <View style={styles.featuresContainer}>
-                  {option.features.map((feature, i) => (
-                    <View key={i} style={styles.featureItem}>
+                <Card
+                  style={
+                    isSelected
+                      ? { ...styles.optionCard, ...styles.optionCardSelected }
+                      : styles.optionCard
+                  }
+                >
+                  <View style={styles.optionHeader}>
+                    <View
+                      style={[
+                        styles.optionIcon,
+                        isSelected && styles.optionIconSelected,
+                      ]}
+                    >
                       <Ionicons
-                        name="checkmark-circle"
-                        size={16}
-                        color={isSelected ? COLORS.primary : COLORS.gray400}
+                        name={option.icon as any}
+                        size={28}
+                        color={isSelected ? COLORS.white : COLORS.primary}
                       />
-                      <Text
+                    </View>
+                    {option.badge && (
+                      <View
                         style={[
-                          styles.featureText,
-                          isSelected && styles.featureTextSelected,
+                          styles.badgeContainer,
+                          { backgroundColor: option.badgeColor! },
                         ]}
                       >
-                        {feature}
-                      </Text>
+                        <Ionicons
+                          name={option.badgeIcon as any}
+                          size={12}
+                          color={COLORS.white}
+                        />
+                        <Text style={styles.badgeText}>{option.badge}</Text>
+                      </View>
+                    )}
+                    <View
+                      style={[
+                        styles.selectIndicator,
+                        isSelected && styles.selectIndicatorSelected,
+                      ]}
+                    >
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={16} color={COLORS.white} />
+                      )}
                     </View>
-                  ))}
-                </View>
-              </Card>
-            </TouchableOpacity>
-          );
-        })}
+                  </View>
 
-        <View style={styles.infoBox}>
-          <Ionicons name="information-circle" size={20} color={COLORS.info} />
-          <Text style={styles.infoText}>
-            Vous pourrez postuler pour la bourse et bénéficier d'une réduction sur le coût de la formation après avoir choisi votre mode de parcours "presentiel & en ligne".
-          </Text>
-        </View>
+                  <Text style={styles.optionTitle}>{option.title}</Text>
+                  <Text style={styles.optionDescription}>{option.description}</Text>
 
-        <Button
-          title="Confirmer mon choix"
-          onPress={handleConfirm}
-          loading={isLoading}
-          gradient
-          disabled={!selectedMode}
-          style={styles.confirmButton}
+                  <View style={styles.featuresContainer}>
+                    {option.features.map((feature, i) => (
+                      <View key={i} style={styles.featureItem}>
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={16}
+                          color={isSelected ? COLORS.primary : COLORS.gray400}
+                        />
+                        <Text
+                          style={[
+                            styles.featureText,
+                            isSelected && styles.featureTextSelected,
+                          ]}
+                        >
+                          {feature}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </Card>
+              </TouchableOpacity>
+            );
+          })}
+
+          <View style={styles.infoBox}>
+            <Ionicons name="information-circle" size={20} color={COLORS.info} />
+            <Text style={styles.infoText}>
+              Si vous choisissez la bourse, vous pourrez soumettre votre demande directement depuis votre tableau de bord après inscription.
+            </Text>
+          </View>
+
+          <Button
+            title="Continuer"
+            onPress={handleConfirm}
+            loading={isLoading}
+            gradient
+            disabled={!selectedMode}
+            style={styles.confirmButton}
+          />
+        </ScrollView>
+
+        <AlertModal
+          visible={alert.visible}
+          type={alert.type}
+          title={alert.title}
+          message={alert.message}
+          onClose={() => {
+            setAlert({ ...alert, visible: false });
+            if (alert.type === 'success') {
+              navigateToRoadmap();
+            }
+          }}
         />
-      </ScrollView>
-
-      <AlertModal
-        visible={alert.visible}
-        type={alert.type}
-        title={alert.title}
-        message={alert.message}
-        onClose={() => {
-          setAlert({ ...alert, visible: false });
-          if (alert.type === 'success') {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'MainTabs' }], // ✅ Changé de 'Main' à 'MainTabs'
-            });
-          }
-        }}
-      />
-    </SafeAreaView>
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 };
@@ -279,6 +307,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.8)',
     textAlign: 'center',
     marginTop: SPACING.sm,
+    marginBottom: SPACING.sm,
   },
   content: {
     flex: 1,
@@ -312,17 +341,16 @@ const styles = StyleSheet.create({
   optionIconSelected: {
     backgroundColor: COLORS.primary,
   },
-  recommendedBadge: {
+  badgeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.secondary,
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
     borderRadius: RADIUS.full,
     marginLeft: SPACING.sm,
     gap: 4,
   },
-  recommendedText: {
+  badgeText: {
     fontSize: FONTS.sizes.xs,
     fontWeight: 'bold',
     color: COLORS.white,

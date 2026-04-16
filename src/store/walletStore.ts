@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { api } from '../services/api';
 
+interface Formation {
+  pack_id: number;
+  pack_nom: string;
+  progression: number;
+}
+
 interface Transaction {
   id: number;
   type: string;
@@ -15,6 +21,10 @@ interface Transaction {
 }
 
 interface WalletState {
+  soldeFcfa: number;
+  formations: Formation[];
+  totalFormations: number;
+  accountActivated: boolean;
   balance: number;
   equivalentFcfa: number;
   transactions: Transaction[];
@@ -23,15 +33,19 @@ interface WalletState {
 
   fetchBalance: () => Promise<void>;
   initiateDeposit: (montant: number) => Promise<any>;
+  purchasePackWithBalance: (packId: number) => Promise<any>;
+  initiatePackPayment: (packId: number) => Promise<any>; // alias rétrocompat
   checkPaymentStatus: (paymentToken: string) => Promise<any>;
   useCashCode: (code: string) => Promise<any>;
-  findUser: (telephone: string) => Promise<any>;
-  transfer: (telephone: string, points: number, motif?: string) => Promise<any>;
   fetchTransactions: (params?: { type?: string; page?: number }) => Promise<void>;
   filterTransactions: (type: string) => void;
 }
 
 export const useWalletStore = create<WalletState>((set, get) => ({
+  soldeFcfa: 0,
+  formations: [],
+  totalFormations: 0,
+  accountActivated: false,
   balance: 0,
   equivalentFcfa: 0,
   transactions: [],
@@ -42,171 +56,98 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     try {
       set({ isLoading: true });
       const response = await api.getBalance();
-      
-      const { points, equivalent_fcfa } = response.data.data;
-      
-      const balanceNumber = typeof points === 'string' 
-        ? parseFloat(points) 
-        : points;
-        
-      const fcfaNumber = typeof equivalent_fcfa === 'string' 
-        ? parseFloat(equivalent_fcfa) 
-        : equivalent_fcfa;
-      
-      const finalBalance = isNaN(balanceNumber) ? 0 : balanceNumber;
-      const finalFcfa = isNaN(fcfaNumber) ? 0 : fcfaNumber;
-      
+      const data = response.data?.data;
+
+      if (!data) {
+        set({ isLoading: false });
+        return;
+      }
+
+      const soldeFcfa =
+        typeof data.solde_fcfa === 'string'
+          ? parseFloat(data.solde_fcfa)
+          : (data.solde_fcfa ?? 0);
+
       set({
-        balance: finalBalance,
-        equivalentFcfa: finalFcfa,
+        soldeFcfa: isNaN(soldeFcfa) ? 0 : soldeFcfa,
+        formations: data.formations ?? [],
+        totalFormations: data.total_formations ?? 0,
+        accountActivated: data.account_activated ?? false,
+        balance: isNaN(soldeFcfa) ? 0 : soldeFcfa,
+        equivalentFcfa: isNaN(soldeFcfa) ? 0 : soldeFcfa,
         isLoading: false,
       });
     } catch (error) {
       console.error('Error fetching balance:', error);
-      set({ 
-        balance: 0, 
-        equivalentFcfa: 0, 
-        isLoading: false 
-      });
+      set({ isLoading: false });
     }
   },
 
-  /**
-   * Initier un dépôt via MoneyFusion
-   * Retourne l'URL de paiement et le token
-   */
   initiateDeposit: async (montant: number) => {
-    try {
-      const response = await api.initiateDeposit(montant);
-      return response.data;
-    } catch (error) {
-      console.error('Error initiating deposit:', error);
-      throw error;
-    }
+    const response = await api.initiateDeposit(montant);
+    return response.data;
   },
 
   /**
-   * Vérifier le statut d'un paiement
+   * Acheter un pack en débitant directement le solde wallet
+   * Réponse : { success, message, data: { reference, montant, nouveau_solde } }
    */
-  checkPaymentStatus: async (paymentToken: string) => {
-    try {
-      const response = await api.checkPaymentStatus(paymentToken);
-      return response.data;
-    } catch (error) {
-      console.error('Error checking payment status:', error);
-      throw error;
+  purchasePackWithBalance: async (packId: number) => {
+    const response = await api.initiatePackPayment(packId);
+    // Rafraîchir le solde après achat
+    if (response.data?.success) {
+      await get().fetchBalance();
     }
+    return response.data;
+  },
+
+  // Alias pour compatibilité avec les anciens appels
+  initiatePackPayment: async (packId: number) => {
+    return get().purchasePackWithBalance(packId);
+  },
+
+  checkPaymentStatus: async (paymentToken: string) => {
+    const response = await api.checkPaymentStatus(paymentToken);
+    return response.data;
   },
 
   useCashCode: async (code: string) => {
-    try {
-      const response = await api.useCashCode(code);
-      const { nouveau_solde } = response.data.data;
-      
-      const newBalance = typeof nouveau_solde === 'string' 
-        ? parseFloat(nouveau_solde) 
-        : nouveau_solde;
-      
-      const finalBalance = isNaN(newBalance) ? 0 : newBalance;
-      set({ balance: finalBalance });
-      return response.data;
-    } catch (error) {
-      console.error('Error using cash code:', error);
-      throw error;
-    }
-  },
-
-  findUser: async (telephone: string) => {
-    try {
-      const response = await api.findUser(telephone);
-      return response.data.data;
-    } catch (error) {
-      console.error('Error finding user:', error);
-      throw error;
-    }
-  },
-
-  transfer: async (telephone: string, points: number, motif?: string) => {
-    try {
-      const response = await api.transfer(telephone, points, motif);
-      const { nouveau_solde } = response.data.data;
-      
-      const newBalance = typeof nouveau_solde === 'string' 
-        ? parseFloat(nouveau_solde) 
-        : nouveau_solde;
-      
-      const finalBalance = isNaN(newBalance) ? 0 : newBalance;
-      set({ balance: finalBalance });
-      return response.data;
-    } catch (error) {
-      console.error('Error transferring:', error);
-      throw error;
-    }
+    const response = await api.useCashCode(code);
+    return response.data;
   },
 
   fetchTransactions: async (params) => {
     try {
       set({ isLoading: true });
-      
       const response = await api.getTransactions(params);
-      
-      console.log('📥 API Response:', response.data);
-      
-      let transactionsData;
-      
+
+      let transactionsData: Transaction[] = [];
       if (response.data?.data?.transactions) {
         transactionsData = response.data.data.transactions;
       } else if (Array.isArray(response.data?.data)) {
         transactionsData = response.data.data;
-      } else if (response.data?.transactions) {
-        transactionsData = response.data.transactions;
       } else if (Array.isArray(response.data)) {
         transactionsData = response.data;
       }
-      
+
       const allTrans = Array.isArray(transactionsData) ? transactionsData : [];
-      console.log('✅ Transactions chargées:', allTrans.length);
-      
-      set({
-        allTransactions: allTrans,
-        transactions: allTrans,
-        isLoading: false,
-      });
-      
-      if (params?.type) {
-        get().filterTransactions(params.type);
-      }
-      
+      set({ allTransactions: allTrans, transactions: allTrans, isLoading: false });
+      if (params?.type) get().filterTransactions(params.type);
     } catch (error) {
-      console.error('❌ Error fetching transactions:', error);
-      set({ 
-        transactions: [],
-        allTransactions: [],
-        isLoading: false 
-      });
+      set({ transactions: [], allTransactions: [], isLoading: false });
     }
   },
 
   filterTransactions: (type: string) => {
     const { allTransactions } = get();
-    
-    console.log('🔍 Filtrage par type:', type);
-    console.log('📊 Total transactions:', allTransactions.length);
-    
-    if (!type || type === '') {
+    if (!type) {
       set({ transactions: allTransactions });
-      console.log('✅ Affichage de toutes les transactions');
     } else {
-      const filtered = allTransactions.filter(t => {
-        const transactionType = t.type.toLowerCase().replace(/_/g, '');
-        const filterType = type.toLowerCase().replace(/_/g, '');
-        
-        console.log(`Comparing: "${transactionType}" with "${filterType}"`);
-        
-        return transactionType.includes(filterType) || filterType.includes(transactionType);
+      const filtered = allTransactions.filter((t) => {
+        const tt = t.type.toLowerCase().replace(/_/g, '');
+        const ft = type.toLowerCase().replace(/_/g, '');
+        return tt.includes(ft) || ft.includes(tt);
       });
-      
-      console.log('✅ Transactions filtrées:', filtered.length);
       set({ transactions: filtered });
     }
   },

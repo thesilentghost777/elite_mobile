@@ -228,22 +228,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     },
     {
       icon: 'people',
-      label: 'Mes parrainages',
+      label: 'Mes Invitations',
       screen: 'Referral',
       color: COLORS.secondary,
     },
     {
       icon: 'briefcase',
-      label: 'Offres d\'emploi',
+      label: 'Offres d\'emploi & Concours',
       screen: 'Jobs',
       color: COLORS.warning,
     },
-    {
-      icon: 'trophy',
-      label: 'Concours',
-      screen: 'Contests',
-      color: COLORS.error,
-    },
+    
     {
       icon: 'help-circle',
       label: 'FAQ & Aide',
