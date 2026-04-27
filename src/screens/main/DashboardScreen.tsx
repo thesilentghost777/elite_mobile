@@ -333,8 +333,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
               </View>
             </View>
 
-            <TouchableOpacity style={styles.poweredBy} onPress={() => Linking.openURL('https://techforgesolution237.site')}>
-              <Text style={styles.poweredByText}>Powered by </Text>
+
+            <TouchableOpacity style={styles.poweredBy} onPress={() => Linking.openURL('https://cfpamnetwork.net/')}>
+              <Text style={styles.poweredByText}>Propriété du </Text>
+              <Text style={styles.poweredByBrand}>CFPAM GROUP</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.poweredBy} onPress={() => Linking.openURL('https://tfs237.com')}>
+              <Text style={styles.poweredByText}>Développé par </Text>
               <Text style={styles.poweredByBrand}>TFS237</Text>
             </TouchableOpacity>
           </View>
@@ -428,7 +433,7 @@ const styles = StyleSheet.create({
   quickAction: { width: '22%', alignItems: 'center' },
   quickActionIcon: { width: 56, height: 56, borderRadius: RADIUS.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.xs },
   quickActionText: { fontSize: FONTS.sizes.sm, color: COLORS.gray600, textAlign: 'center' },
-  poweredBy: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: SPACING.xxl },
+  poweredBy: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: SPACING.xs },
   poweredByText: { fontSize: FONTS.sizes.sm, color: COLORS.gray400 },
   poweredByBrand: { fontSize: FONTS.sizes.sm, fontWeight: 'bold', color: COLORS.primary },
 });

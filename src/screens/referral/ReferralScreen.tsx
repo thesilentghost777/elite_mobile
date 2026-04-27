@@ -1,4 +1,7 @@
-import React, { useEffect, useState, useRef } from 'react';
+// screens/referral/ReferralScreen.tsx
+// Identité visuelle cohérente : bleu profond & blanc · palette OTP
+
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,16 +15,18 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
+  StatusBar,
+  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { Card } from '../../components';
 import { useReferralStore, PalierInfo } from '../../store/referralStore';
 import { useCourseStore } from '../../store/courseStore';
 import { useAuthStore } from '../../store/authStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+
+const { width: W, height: H } = Dimensions.get('window');
 
 interface ReferralScreenProps {
   navigation: any;
@@ -33,6 +38,19 @@ const PALIER_GAINS: Record<number, string> = {
   4: '500 000 FCFA',
   5: '3 000 000 FCFA',
 };
+
+const AFRICA_DOTS: [number, number][] = [
+  [3,0],[4,0],[5,0],
+  [2,1],[3,1],[4,1],[5,1],[6,1],
+  [1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],
+  [1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],
+  [2,4],[3,4],[4,4],[5,4],[6,4],[7,4],
+  [2,5],[3,5],[4,5],[5,5],[6,5],
+  [3,6],[4,6],[5,6],
+  [3,7],[4,7],[5,7],
+  [4,8],[5,8],
+  [4,9],
+];
 
 export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) => {
   const { user } = useAuthStore();
@@ -53,24 +71,18 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
   const [showWithdrawalModal, setShowWithdrawalModal] = useState(false);
   const [withdrawalData, setWithdrawalData]     = useState<any>(null);
 
-  // Formulaire projet
   const [projectNom, setProjectNom]         = useState('');
   const [selectedPackId, setSelectedPackId] = useState<number | null>(null);
   const [selectedPalier, setSelectedPalier] = useState<number | null>(null);
   const [creating, setCreating]             = useState(false);
   const [requesting, setRequesting]         = useState(false);
+  const [projectNomFocused, setProjectNomFocused] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     await Promise.all([
-      fetchMyCode(),
-      fetchStats(),
-      fetchHistory(),
-      fetchMyParrain(),
-      fetchMyPacks(),
+      fetchMyCode(), fetchStats(), fetchHistory(), fetchMyParrain(), fetchMyPacks(),
     ]);
   };
 
@@ -80,7 +92,6 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
     setRefreshing(false);
   };
 
-  // Code à afficher : depuis le store ou depuis le profil utilisateur (fallback)
   const displayCode = myCode || user?.referral_code || '';
   const displayLink = referralLink || (displayCode ? `https://elite.supahuman.site/register?ref=${displayCode}` : '');
 
@@ -94,41 +105,26 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
 
   const handleShare = async () => {
     try {
-      const link = displayLink || displayCode;
+      const link    = displayLink || displayCode;
       const message = shareMessage ||
         `Inscrit toi a Elite 2.0 et beneficie jusqu'a 3 Millions de subvention a la fin de ta formation ${link}`;
       await Share.share({ message });
-    } catch (error) {
-      console.log('Share error:', error);
-    }
+    } catch (error) { console.log('Share error:', error); }
   };
 
   const handleCreateProject = async () => {
-    if (!projectNom.trim()) {
-      Alert.alert('Champ manquant', 'Veuillez saisir un nom de projet.');
-      return;
-    }
-    if (!selectedPackId) {
-      Alert.alert('Champ manquant', 'Veuillez sélectionner une formation.');
-      return;
-    }
-    if (!selectedPalier) {
-      Alert.alert('Champ manquant', 'Veuillez choisir un palier.');
-      return;
-    }
+    if (!projectNom.trim())  { Alert.alert('Champ manquant', 'Veuillez saisir un nom de projet.');   return; }
+    if (!selectedPackId)     { Alert.alert('Champ manquant', 'Veuillez sélectionner une formation.'); return; }
+    if (!selectedPalier)     { Alert.alert('Champ manquant', 'Veuillez choisir un palier.');          return; }
     setCreating(true);
     try {
       await createProject(projectNom.trim(), selectedPackId, selectedPalier);
       setShowProjectModal(false);
-      setProjectNom('');
-      setSelectedPackId(null);
-      setSelectedPalier(null);
+      setProjectNom(''); setSelectedPackId(null); setSelectedPalier(null);
       Alert.alert('🎯 Projet créé !', 'Votre projet de parrainage est lancé. Partagez votre lien pour commencer !');
     } catch (error: any) {
       Alert.alert('Erreur', error.response?.data?.message || 'Erreur lors de la création du projet.');
-    } finally {
-      setCreating(false);
-    }
+    } finally { setCreating(false); }
   };
 
   const handleRequestWithdrawal = async () => {
@@ -139,9 +135,7 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
       setShowWithdrawalModal(true);
     } catch (error: any) {
       Alert.alert('Impossible', error.response?.data?.message || 'Conditions non remplies pour le retrait.');
-    } finally {
-      setRequesting(false);
-    }
+    } finally { setRequesting(false); }
   };
 
   const handleConfirmAndOpenWhatsApp = async () => {
@@ -156,345 +150,391 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
   };
 
   const formatFcfa = (n: number) => n.toLocaleString('fr-FR') + ' FCFA';
-
-  // ── Filtrer les packs actifs pour le modal ──────────────────────────────
   const ownedPacks = myPacks.filter(up => up.statut === 'actif' && up.pack);
 
-  // ── Si pas de pack du tout (requiresPack) mais on a quand même le code ──
-  // On affiche quand même la section code (avec fallback user.referral_code)
-  // et on bloque seulement la création de projet
+  const DEFAULT_PALIERS = [
+    { palier: 2, description: '5 filleuls × 5 filleuls (25 au total)', gain_fcfa: 50000,   unlocks_all: false },
+    { palier: 3, description: 'Profondeur 3 complète (125 personnes)', gain_fcfa: 100000,  unlocks_all: false },
+    { palier: 4, description: 'Profondeur 4 (625 personnes)',          gain_fcfa: 500000,  unlocks_all: true  },
+    { palier: 5, description: 'Profondeur 5 (3 125 personnes)',        gain_fcfa: 3000000, unlocks_all: true  },
+  ];
+  const paliersDisplay = paliersInfo.length > 0 ? paliersInfo : DEFAULT_PALIERS;
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.container}>
-        {/* Header */}
-        <LinearGradient
-          colors={[COLORS.secondary, COLORS.secondaryLight]}
-          style={styles.header}
-        >
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Parrainage</Text>
-          <View style={{ width: 24 }} />
-        </LinearGradient>
+      <SafeAreaView style={s.root}>
+        <StatusBar barStyle="light-content" />
 
+        {/* ── FOND bleu profond ── */}
+        <LinearGradient
+          colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
+          start={{ x: 0.5, y: 1 }}
+          end={{ x: 0.5, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={s.diagLeft} />
+        <View style={s.diagRight} />
+        <View style={s.centerGlow} />
+
+        
+        {/* ── HEADER ── */}
+        <View style={s.header}>
+          <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
+            <View style={s.backCircle}>
+              <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            </View>
+          </TouchableOpacity>
+
+          <View style={s.africaWrap} pointerEvents="none">
+            {AFRICA_DOTS.map(([col, row], i) => (
+              <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
+            ))}
+          </View>
+
+          <View style={s.headerContent}>
+            <View style={s.logoRing}>
+              <LinearGradient colors={['#1A3A8F', '#2E6CB8', '#4A90D9']} style={s.logoCircle}>
+                <Ionicons name="people-outline" size={32} color="#FFFFFF" />
+              </LinearGradient>
+            </View>
+            <Text style={s.headerTitle}>Parrainage</Text>
+            <Text style={s.headerSub}>Invitez et gagnez jusqu'à 3M FCFA</Text>
+            <View style={s.statPill}>
+              <Ionicons name="people-outline" size={13} color="#4A90D9" />
+              <Text style={s.statPillText}>{directFilleuls} filleul{directFilleuls !== 1 ? 's' : ''} direct{directFilleuls !== 1 ? 's' : ''}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* ── Liseré ── */}
+        <View style={s.cardLine} />
+
+        {/* ── CARTE BLANCHE ── */}
         <ScrollView
-          style={styles.content}
+          style={s.card}
+          contentContainerStyle={s.cardContent}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2E6CB8']} tintColor="#2E6CB8" />
+          }
         >
-          {/* ── Code & Lien ──────────────────────────────────────── */}
-          <Card style={styles.codeCard}>
-            <Text style={styles.codeLabel}>Mon code d'invitation</Text>
+
+          {/* ── Code & Lien ── */}
+          <View style={s.codeBlock}>
+            <Text style={s.hint}>
+              Votre code <Text style={s.hintBold}>d'invitation</Text>
+            </Text>
 
             {displayCode ? (
               <>
-                <View style={styles.codeContainer}>
-                  <Text style={styles.code}>{displayCode}</Text>
-                  <TouchableOpacity style={styles.copyButton} onPress={handleCopy}>
+                <TouchableOpacity style={s.codeBox} onPress={handleCopy} activeOpacity={0.85}>
+                  <Text style={s.codeText}>{displayCode}</Text>
+                  <View style={s.copyBadge}>
                     <Ionicons
-                      name={copied ? 'checkmark-circle' : 'copy'}
-                      size={24}
-                      color={copied ? COLORS.success : COLORS.primary}
+                      name={copied ? 'checkmark-circle' : 'copy-outline'}
+                      size={18}
+                      color={copied ? '#1A6B3C' : '#2E6CB8'}
                     />
-                  </TouchableOpacity>
-                </View>
+                    <Text style={[s.copyBadgeText, copied && { color: '#1A6B3C' }]}>
+                      {copied ? 'Copié !' : 'Copier'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
                 {displayLink ? (
-                  <Text style={styles.referralLinkText} numberOfLines={2}>{displayLink}</Text>
+                  <Text style={s.linkText} numberOfLines={2}>{displayLink}</Text>
                 ) : null}
-                <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
-                  <Ionicons name="share-social" size={20} color={COLORS.white} />
-                  <Text style={styles.shareText}>Partager mon invitation</Text>
+
+                <TouchableOpacity style={s.shareBtn} onPress={handleShare} activeOpacity={0.8}>
+                  <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
+                  <Text style={s.shareBtnText}>Partager mon invitation</Text>
                 </TouchableOpacity>
               </>
             ) : (
-              <View style={styles.noCodePlaceholder}>
-                <ActivityIndicator color={COLORS.primary} />
-                <Text style={styles.noCodeText}>Chargement du code...</Text>
+              <View style={s.loadingCode}>
+                <ActivityIndicator color="#2E6CB8" />
+                <Text style={s.loadingCodeText}>Chargement du code…</Text>
               </View>
             )}
-          </Card>
-
-          {/* Message si pas encore de pack */}
-          {requiresPack && (
-            <Card style={styles.infoBanner}>
-              <Ionicons name="information-circle" size={22} color={COLORS.warning} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoBannerTitle}>Parrainage verrouillé</Text>
-                <Text style={styles.infoBannerText}>
-                  Achetez au moins une formation pour créer un projet de parrainage et encaisser vos gains.
-                  Votre code reste valide pour inviter des amis !
-                </Text>
-                <TouchableOpacity onPress={() => navigation.navigate('Packs')}>
-                  <Text style={styles.infoBannerLink}>Voir les formations →</Text>
-                </TouchableOpacity>
-              </View>
-            </Card>
-          )}
-
-          {/* ── KPIs ─────────────────────────────────────────────── */}
-          <View style={styles.kpiGrid}>
-            <View style={styles.kpiCard}>
-              <Text style={styles.kpiValue}>{directFilleuls}</Text>
-              <Text style={styles.kpiLabel}>Filleuls directs</Text>
-            </View>
-            <View style={styles.kpiCard}>
-              <Text style={[styles.kpiValue, { color: COLORS.success }]}>{directFilleulsWithPack}</Text>
-              <Text style={styles.kpiLabel}>Ont acheté</Text>
-            </View>
-            <View style={styles.kpiCard}>
-              <Text style={[styles.kpiValue, { color: COLORS.secondary }]}>{treeDepth}</Text>
-              <Text style={styles.kpiLabel}>Profondeur</Text>
-            </View>
           </View>
 
-          {/* ── Objectif actif ───────────────────────────────────── */}
-          {activeGoal ? (
-            <Card style={styles.goalCard}>
-              <View style={styles.goalHeader}>
-                <Ionicons name="trophy" size={26} color={COLORS.warning} />
-                <Text style={styles.goalTitle}>Objectif actif</Text>
-              </View>
-              <Text style={styles.goalProject}>
-                Projet : <Text style={styles.bold}>{activeGoal.project.nom}</Text>
-              </Text>
-              <Text style={styles.goalPalier}>
-                Palier cible : <Text style={styles.bold}>Niveau {activeGoal.palier_cible}</Text>
-              </Text>
-              <Text style={styles.goalGain}>
-                Gain visé :{' '}
-                <Text style={[styles.bold, { color: COLORS.success }]}>
-                  {formatFcfa(activeGoal.gain_fcfa)}
-                </Text>
-              </Text>
+          <View style={s.sep} />
 
-              {/* Progression arbre */}
-              <View style={styles.progressSection}>
-                <Text style={styles.progressLabel}>Progression de l'arbre</Text>
-                <View style={styles.progressBar}>
-                  <View
+          {/* ── Bandeau "Pack requis" ── */}
+          {requiresPack && (
+            <View style={s.warningBanner}>
+              <View style={s.warningBannerIcon}>
+                <Ionicons name="lock-closed-outline" size={17} color="#C0730A" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.warningBannerTitle}>Parrainage verrouillé</Text>
+                <Text style={s.warningBannerText}>
+                  Achetez au moins une formation pour créer un projet et encaisser vos gains. Votre code reste valide.
+                </Text>
+                
+              </View>
+            </View>
+          )}
+
+          {/* ── KPIs ── */}
+          <View style={s.kpiRow}>
+            {[
+              { value: directFilleuls,         label: 'Filleuls directs', color: '#1A3A8F' },
+              { value: directFilleulsWithPack, label: 'Ont acheté',       color: '#1A6B3C' },
+              { value: treeDepth,              label: 'Profondeur',       color: '#6B1A8F' },
+            ].map((kpi, i) => (
+              <View key={i} style={s.kpiCard}>
+                <Text style={[s.kpiValue, { color: kpi.color }]}>{kpi.value}</Text>
+                <Text style={s.kpiLabel}>{kpi.label}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={s.sep} />
+
+          {/* ── Objectif actif ── */}
+          {activeGoal ? (
+            <View style={s.goalBlock}>
+              <View style={s.goalHeader}>
+                <View style={s.goalIconWrap}>
+                  <Ionicons name="trophy-outline" size={22} color="#C0730A" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.goalTitle}>Objectif actif</Text>
+                  <Text style={s.goalProject}>{activeGoal.project.nom}</Text>
+                </View>
+                <View style={s.goalPalierBadge}>
+                  <Text style={s.goalPalierBadgeText}>Niv. {activeGoal.palier_cible}</Text>
+                </View>
+              </View>
+
+              <View style={s.goalDetailsRow}>
+                <View style={s.goalDetail}>
+                  <Text style={s.goalDetailLabel}>Gain visé</Text>
+                  <Text style={s.goalDetailValue}>{formatFcfa(activeGoal.gain_fcfa)}</Text>
+                </View>
+                <View style={s.goalDetailDivider} />
+                <View style={s.goalDetail}>
+                  <Text style={s.goalDetailLabel}>Palier cible</Text>
+                  <Text style={s.goalDetailValue}>Niveau {activeGoal.palier_cible}</Text>
+                </View>
+              </View>
+
+              {/* Barre de progression */}
+              <View style={s.progressSection}>
+                <View style={s.progressLabelRow}>
+                  <Text style={s.progressLabel}>Progression de l'arbre</Text>
+                  <Text style={s.progressPct}>
+                    {Math.min(100, Math.round((treeDepth / activeGoal.palier_cible) * 100))}%
+                  </Text>
+                </View>
+                <View style={s.progressBarBg}>
+                  <LinearGradient
+                    colors={['#2E6CB8', '#4A90D9']}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                     style={[
-                      styles.progressFill,
-                      {
-                        width: `${Math.min(
-                          100,
-                          Math.round((treeDepth / activeGoal.palier_cible) * 100)
-                        )}%`,
-                      },
+                      s.progressBarFill,
+                      { width: `${Math.min(100, Math.round((treeDepth / activeGoal.palier_cible) * 100))}%` },
                     ]}
                   />
                 </View>
-                <Text style={styles.progressText}>
+                <Text style={s.progressSub}>
                   Profondeur {treeDepth} / {activeGoal.palier_cible}
                 </Text>
               </View>
 
               {palierAtteint && (
-                <View style={styles.palierBadge}>
-                  <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
-                  <Text style={styles.palierBadgeText}>Palier atteint ! 🎉</Text>
+                <View style={s.palierReachedBadge}>
+                  <Ionicons name="checkmark-circle" size={18} color="#1A6B3C" />
+                  <Text style={s.palierReachedText}>Palier atteint ! 🎉</Text>
                 </View>
               )}
 
-              {/* Bouton retrait */}
               {canRequestWithdrawal && (
                 <TouchableOpacity
-                  style={[styles.withdrawalBtn, requesting && { opacity: 0.6 }]}
+                  style={[s.withdrawBtn, requesting && { opacity: 0.6 }]}
                   onPress={handleRequestWithdrawal}
                   disabled={requesting}
+                  activeOpacity={0.8}
                 >
                   <LinearGradient
-                    colors={['#10B981', '#059669']}
-                    style={styles.withdrawalBtnGradient}
+                    colors={['#1A6B3C', '#10B981']}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                    style={s.withdrawBtnGradient}
                   >
                     {requesting ? (
-                      <ActivityIndicator color={COLORS.white} />
+                      <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <>
-                        <Ionicons name="logo-whatsapp" size={22} color={COLORS.white} />
-                        <Text style={styles.withdrawalBtnText}>Demander mon retrait</Text>
+                        <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+                        <Text style={s.withdrawBtnText}>Demander mon retrait</Text>
                       </>
                     )}
                   </LinearGradient>
                 </TouchableOpacity>
               )}
-            </Card>
+            </View>
           ) : (
             /* ── Créer un projet ── */
-            <Card style={styles.noGoalCard}>
-              <Ionicons name="flag" size={36} color={COLORS.primary} />
-              <Text style={styles.noGoalTitle}>Démarrez votre parrainage</Text>
-              <Text style={styles.noGoalText}>
-                Choisissez un palier et liez-le à une formation déjà achetée pour commencer à gagner.
+            <View style={s.noGoalBlock}>
+              <View style={s.noGoalIconWrap}>
+                <Ionicons name="flag-outline" size={32} color="#2E6CB8" />
+              </View>
+              <Text style={s.noGoalTitle}>Démarrez votre parrainage</Text>
+              <Text style={s.noGoalText}>
+                Choisissez un palier et liez-le à une formation pour commencer à gagner.
               </Text>
-              {requiresPack ? (
-                <TouchableOpacity
-                  style={[styles.createGoalBtn, { backgroundColor: COLORS.gray300 }]}
-                  onPress={() => navigation.navigate('Packs')}
-                >
-                  <Text style={styles.createGoalBtnText}>Acheter une formation d'abord</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.createGoalBtn}
-                  onPress={() => setShowProjectModal(true)}
-                >
-                  <Text style={styles.createGoalBtnText}>Créer mon projet</Text>
-                </TouchableOpacity>
-              )}
-            </Card>
+              <TouchableOpacity
+                style={[s.createGoalBtn, requiresPack && s.createGoalBtnLocked]}
+                onPress={requiresPack ? () => navigation.navigate('Packs') : () => setShowProjectModal(true)}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name={requiresPack ? 'cart-outline' : 'add-circle-outline'}
+                  size={18}
+                  color="#FFFFFF"
+                />
+                <Text style={s.createGoalBtnText}>
+                  {requiresPack ? 'Acheter une formation d\'abord' : 'Créer mon projet'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
 
-          {/* ── Paliers info ─────────────────────────────────────── */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Les paliers de gain</Text>
-            {paliersInfo.length === 0
-              ? /* Paliers par défaut si pas encore chargés */
-                [
-                  { palier: 2, description: '5 filleuls × 5 filleuls (25 au total)', gain_fcfa: 50000, unlocks_all: false },
-                  { palier: 3, description: 'Profondeur 3 complète (125 personnes)', gain_fcfa: 100000, unlocks_all: false },
-                  { palier: 4, description: 'Profondeur 4 (625 personnes)', gain_fcfa: 500000, unlocks_all: true },
-                  { palier: 5, description: 'Profondeur 5 (3 125 personnes)', gain_fcfa: 3000000, unlocks_all: true },
-                ].map((p) => (
-                  <Card
-                    key={p.palier}
-                    style={[
-                      styles.palierCard,
-                      activeGoal?.palier_cible === p.palier && styles.palierCardActive,
-                    ]}
-                  >
-                    <View style={styles.palierRow}>
-                      <View style={styles.palierLevel}>
-                        <Text style={styles.palierLevelText}>N.{p.palier}</Text>
-                      </View>
-                      <View style={styles.palierInfo}>
-                        <Text style={styles.palierDesc}>{p.description}</Text>
-                        <Text style={styles.palierGain}>{formatFcfa(p.gain_fcfa)}</Text>
-                        {p.unlocks_all && (
-                          <Text style={styles.palierBonus}>✨ + Toutes formations débloquées</Text>
-                        )}
-                      </View>
-                    </View>
-                  </Card>
-                ))
-              : paliersInfo.map((p: PalierInfo) => (
-                  <Card
-                    key={p.palier}
-                    style={[
-                      styles.palierCard,
-                      activeGoal?.palier_cible === p.palier && styles.palierCardActive,
-                    ]}
-                  >
-                    <View style={styles.palierRow}>
-                      <View style={styles.palierLevel}>
-                        <Text style={styles.palierLevelText}>N.{p.palier}</Text>
-                      </View>
-                      <View style={styles.palierInfo}>
-                        <Text style={styles.palierDesc}>{p.description}</Text>
-                        <Text style={styles.palierGain}>{formatFcfa(p.gain_fcfa)}</Text>
-                        {p.unlocks_all && (
-                          <Text style={styles.palierBonus}>✨ + Toutes formations débloquées</Text>
-                        )}
-                      </View>
-                    </View>
-                  </Card>
-                ))}
-          </View>
+          <View style={s.sep} />
 
-          {/* ── Parrain ──────────────────────────────────────────── */}
-          {parrain && (
-            <Card style={styles.parrainCard}>
-              <Text style={styles.sectionTitle}>Mon Inviteur</Text>
-              <View style={styles.parrainInfo}>
-                <View style={styles.parrainAvatar}>
-                  <Text style={styles.parrainInitials}>
-                    {(parrain.prenom ?? '?').charAt(0)}
-                    {(parrain.nom ?? '').charAt(0)}
+          {/* ── Paliers ── */}
+          <Text style={s.sectionTitle}>Les paliers de gain</Text>
+          {paliersDisplay.map((p: any) => {
+            const isActive = activeGoal?.palier_cible === p.palier;
+            return (
+              <View key={p.palier} style={[s.palierRow, isActive && s.palierRowActive]}>
+                <View style={[s.palierBadge, isActive && s.palierBadgeActive]}>
+                  <Text style={[s.palierBadgeText, isActive && { color: '#FFFFFF' }]}>
+                    N.{p.palier}
                   </Text>
                 </View>
-                <View>
-                  <Text style={styles.parrainName}>{parrain.prenom} {parrain.nom}</Text>
-                  <Text style={styles.parrainCity}>{parrain.ville}</Text>
+                <View style={s.palierInfo}>
+                  <Text style={s.palierDesc}>{p.description}</Text>
+                  <Text style={s.palierGain}>{formatFcfa(p.gain_fcfa)}</Text>
+                  {p.unlocks_all && (
+                    <Text style={s.palierBonus}>✨ + Toutes formations débloquées</Text>
+                  )}
+                </View>
+                {isActive && (
+                  <View style={s.palierActiveDot}>
+                    <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                  </View>
+                )}
+              </View>
+            );
+          })}
+
+          <View style={s.sep} />
+
+          {/* ── Parrain ── */}
+          {parrain && (
+            <>
+              <Text style={s.sectionTitle}>Mon Inviteur</Text>
+              <View style={s.parrainCard}>
+                <View style={s.parrainAvatar}>
+                  <Text style={s.parrainInitials}>
+                    {(parrain.prenom ?? '?').charAt(0)}{(parrain.nom ?? '').charAt(0)}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.parrainName}>{parrain.prenom} {parrain.nom}</Text>
+                  <Text style={s.parrainCity}>{parrain.ville}</Text>
+                </View>
+                <View style={s.parrainVerified}>
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
                 </View>
               </View>
-            </Card>
+              <View style={s.sep} />
+            </>
           )}
 
-          {/* ── Historique filleuls ──────────────────────────────── */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Mes filleuls directs ({directFilleuls})</Text>
-            {isLoading && history.length === 0 ? (
-              <ActivityIndicator color={COLORS.primary} style={{ marginTop: 20 }} />
-            ) : history.length === 0 ? (
-              <Card style={styles.emptyCard}>
-                <Ionicons name="people-outline" size={48} color={COLORS.gray300} />
-                <Text style={styles.emptyText}>Aucun filleul pour le moment</Text>
-                <Text style={styles.emptyHint}>Partagez votre lien pour inviter des amis !</Text>
-              </Card>
-            ) : (
-              history.map((item, index) => (
-                <Card key={index} style={styles.filleulCard}>
-                  <View style={styles.filleulAvatar}>
-                    <Text style={styles.filleulInitials}>
-                      {(item.filleul.prenom ?? '?').charAt(0)}
-                      {(item.filleul.nom ?? '').charAt(0)}
-                    </Text>
-                  </View>
-                  <View style={styles.filleulInfo}>
-                    <Text style={styles.filleulName}>
-                      {item.filleul.prenom} {item.filleul.nom}
-                    </Text>
-                    <Text style={styles.filleulCity}>{item.filleul.ville}</Text>
-                    <Text style={styles.filleulDate}>
-                      {new Date(item.date_inscription).toLocaleDateString('fr-FR')}
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.packBadge,
-                      {
-                        backgroundColor: item.has_purchased_pack
-                          ? `${COLORS.success}15`
-                          : `${COLORS.gray300}30`,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.has_purchased_pack ? 'checkmark-circle' : 'time-outline'}
-                      size={16}
-                      color={item.has_purchased_pack ? COLORS.success : COLORS.gray400}
-                    />
-                    <Text
-                      style={[
-                        styles.packBadgeText,
-                        { color: item.has_purchased_pack ? COLORS.success : COLORS.gray400 },
-                      ]}
-                    >
-                      {item.has_purchased_pack ? 'Pack acheté' : 'En attente'}
-                    </Text>
-                  </View>
-                </Card>
-              ))
-            )}
-          </View>
-
-          {/* ── Comment ça marche ────────────────────────────────── */}
-          <Card style={styles.infoCard}>
-            <View style={styles.infoHeader}>
-              <Ionicons name="gift" size={24} color={COLORS.secondary} />
-              <Text style={styles.infoTitle}>Comment ça marche ?</Text>
+          {/* ── Filleuls ── */}
+          <Text style={s.sectionTitle}>Mes filleuls directs ({directFilleuls})</Text>
+          {isLoading && history.length === 0 ? (
+            <View style={s.loadingWrap}>
+              <ActivityIndicator color="#2E6CB8" />
             </View>
-            <Text style={styles.infoText}>
-              {'1. Achetez au moins une formation (10 000 FCFA)\n' +
-                '2. Créez un projet et choisissez votre palier cible\n' +
-                '3. Partagez votre lien d\'invitation\n' +
-                '4. Chaque filleul doit acheter un pack pour compter\n' +
-                '5. Atteignez votre palier + 100% de votre formation\n' +
-                '6. Demandez votre retrait via WhatsApp !\n\n' +
-                '⚠️ Max 5 filleuls directs. L\'arbre se remplit niveau par niveau.'}
-            </Text>
-          </Card>
+          ) : history.length === 0 ? (
+            <View style={s.emptyWrap}>
+              <View style={s.emptyIconWrap}>
+                <Ionicons name="people-outline" size={28} color="#A0B8D8" />
+              </View>
+              <Text style={s.emptyTitle}>Aucun filleul pour le moment</Text>
+              <Text style={s.emptySub}>Partagez votre lien pour inviter des amis !</Text>
+            </View>
+          ) : (
+            history.map((item, index) => (
+              <View key={index} style={[s.filleulRow, index > 0 && s.filleulRowBorder]}>
+                <View style={s.filleulAvatar}>
+                  <Text style={s.filleulInitials}>
+                    {(item.filleul.prenom ?? '?').charAt(0)}{(item.filleul.nom ?? '').charAt(0)}
+                  </Text>
+                </View>
+                <View style={s.filleulInfo}>
+                  <Text style={s.filleulName}>{item.filleul.prenom} {item.filleul.nom}</Text>
+                  <Text style={s.filleulCity}>{item.filleul.ville}</Text>
+                  <Text style={s.filleulDate}>
+                    {new Date(item.date_inscription).toLocaleDateString('fr-FR')}
+                  </Text>
+                </View>
+                <View style={[
+                  s.packStatusBadge,
+                  item.has_purchased_pack ? s.packStatusBought : s.packStatusPending,
+                ]}>
+                  <Ionicons
+                    name={item.has_purchased_pack ? 'checkmark-circle' : 'time-outline'}
+                    size={13}
+                    color={item.has_purchased_pack ? '#1A6B3C' : '#7FA5D0'}
+                  />
+                  <Text style={[
+                    s.packStatusText,
+                    { color: item.has_purchased_pack ? '#1A6B3C' : '#7FA5D0' },
+                  ]}>
+                    {item.has_purchased_pack ? 'Pack acheté' : 'En attente'}
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
+
+          <View style={s.sep} />
+
+          {/* ── Comment ça marche ── */}
+          <View style={s.howItWorks}>
+            <View style={s.howItWorksHeader}>
+              <View style={s.howItWorksIcon}>
+                <Ionicons name="gift-outline" size={18} color="#2E6CB8" />
+              </View>
+              <Text style={s.howItWorksTitle}>Comment ça marche ?</Text>
+            </View>
+            {[
+              'Achetez au moins une formation (10 000 FCFA)',
+              'Créez un projet et choisissez votre palier cible',
+              'Partagez votre lien d\'invitation',
+              'Chaque filleul doit acheter un pack pour compter',
+              'Atteignez votre palier + 100% de votre formation',
+              'Demandez votre retrait via WhatsApp !',
+            ].map((step, i) => (
+              <View key={i} style={s.howStep}>
+                <View style={s.howStepNum}>
+                  <Text style={s.howStepNumText}>{i + 1}</Text>
+                </View>
+                <Text style={s.howStepText}>{step}</Text>
+              </View>
+            ))}
+            <View style={s.howWarning}>
+              <Ionicons name="warning-outline" size={15} color="#C0730A" />
+              <Text style={s.howWarningText}>
+                Max 5 filleuls directs. L'arbre se remplit niveau par niveau.
+              </Text>
+            </View>
+          </View>
 
           <View style={{ height: 40 }} />
         </ScrollView>
@@ -506,612 +546,671 @@ export const ReferralScreen: React.FC<ReferralScreenProps> = ({ navigation }) =>
           animationType="slide"
           onRequestClose={() => setShowProjectModal(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <View style={styles.modalDragBar} />
-              <Text style={styles.modalTitle}>Créer mon projet de parrainage</Text>
+          <View style={s.modalOverlay}>
+            <View style={s.modalSheet}>
+              <View style={s.modalDragBar} />
 
-              {/* Nom du projet */}
-              <Text style={styles.fieldLabel}>Nom du projet *</Text>
-              <TextInput
-                style={styles.textInput}
-                value={projectNom}
-                onChangeText={setProjectNom}
-                placeholder="Ex: Mon projet audiovisuel"
-                placeholderTextColor={COLORS.gray400}
-                returnKeyType="done"
-              />
-
-              {/* Formation liée */}
-              <Text style={styles.fieldLabel}>Formation liée (déjà achetée) *</Text>
-              {ownedPacks.length === 0 ? (
-                <View style={styles.noPacksWarning}>
-                  <Ionicons name="alert-circle" size={18} color={COLORS.warning} />
-                  <Text style={styles.noPacksWarningText}>
-                    Vous devez d'abord acheter une formation.
-                  </Text>
+              <View style={s.modalTitleRow}>
+                <View style={s.modalTitleIcon}>
+                  <Ionicons name="flag-outline" size={19} color="#2E6CB8" />
                 </View>
-              ) : (
-                <ScrollView style={{ maxHeight: 140 }} nestedScrollEnabled>
-                  {ownedPacks.map((up) => (
-                    <TouchableOpacity
-                      key={up.pack.id}
-                      style={[
-                        styles.packOption,
-                        selectedPackId === up.pack.id && styles.packOptionActive,
-                      ]}
-                      onPress={() => setSelectedPackId(up.pack.id)}
-                    >
-                      <Text
-                        style={[
-                          styles.packOptionText,
-                          selectedPackId === up.pack.id && { color: COLORS.primary, fontWeight: '700' },
-                        ]}
+                <Text style={s.modalTitle}>Créer mon projet</Text>
+              </View>
+
+              <View style={s.modalCardLine} />
+
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+
+                {/* Nom */}
+                <Text style={s.fieldLabel}>Nom du projet *</Text>
+                <View style={[
+                  s.fieldInput,
+                  projectNomFocused && !projectNom && s.fieldInputFocused,
+                  !!projectNom && s.fieldInputFilled,
+                ]}>
+                  <Ionicons name="pencil-outline" size={17} color={!!projectNom ? '#1A3A8F' : projectNomFocused ? '#F5A623' : '#A0B8D8'} />
+                  <TextInput
+                    style={s.fieldTextInput}
+                    value={projectNom}
+                    onChangeText={setProjectNom}
+                    placeholder="Ex: Mon projet audiovisuel"
+                    placeholderTextColor="#A0B8D8"
+                    onFocus={() => setProjectNomFocused(true)}
+                    onBlur={() => setProjectNomFocused(false)}
+                  />
+                </View>
+
+                {/* Formation */}
+                <Text style={s.fieldLabel}>Formation liée (déjà achetée) *</Text>
+                {ownedPacks.length === 0 ? (
+                  <View style={s.noPackWarn}>
+                    <Ionicons name="alert-circle-outline" size={17} color="#C0730A" />
+                    <Text style={s.noPackWarnText}>Vous devez d'abord acheter une formation.</Text>
+                  </View>
+                ) : (
+                  <ScrollView style={{ maxHeight: 140 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                    {ownedPacks.map((up) => {
+                      const active = selectedPackId === up.pack.id;
+                      return (
+                        <TouchableOpacity
+                          key={up.pack.id}
+                          style={[s.packOption, active && s.packOptionActive]}
+                          onPress={() => setSelectedPackId(up.pack.id)}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[s.packOptionText, active && s.packOptionTextActive]}>
+                            {up.pack.nom}
+                          </Text>
+                          {active && <Ionicons name="checkmark-circle" size={18} color="#1A3A8F" />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
+                {/* Palier */}
+                <Text style={s.fieldLabel}>Palier à atteindre *</Text>
+                <View style={s.paliersGrid}>
+                  {([2, 3, 4, 5] as const).map((p) => {
+                    const active = selectedPalier === p;
+                    return (
+                      <TouchableOpacity
+                        key={p}
+                        style={[s.palierBtn, active && s.palierBtnActive]}
+                        onPress={() => setSelectedPalier(p)}
+                        activeOpacity={0.8}
                       >
-                        {up.pack.nom}
-                      </Text>
-                      {selectedPackId === up.pack.id && (
-                        <Ionicons name="checkmark-circle" size={18} color={COLORS.primary} />
-                      )}
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              )}
+                        <Text style={[s.palierBtnLevel, active && { color: '#FFFFFF' }]}>
+                          Niveau {p}
+                        </Text>
+                        <Text style={[s.palierBtnGain, active && { color: 'rgba(255,255,255,0.80)' }]}>
+                          {PALIER_GAINS[p]}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
-              {/* Palier */}
-              <Text style={styles.fieldLabel}>Palier à atteindre *</Text>
-              <View style={styles.paliersGrid}>
-                {([2, 3, 4, 5] as const).map((p) => (
+                {/* Actions */}
+                <View style={s.modalActions}>
                   <TouchableOpacity
-                    key={p}
-                    style={[
-                      styles.palierBtn,
-                      selectedPalier === p && styles.palierBtnActive,
-                    ]}
-                    onPress={() => setSelectedPalier(p)}
+                    style={s.modalCancelBtn}
+                    onPress={() => {
+                      setShowProjectModal(false);
+                      setProjectNom(''); setSelectedPackId(null); setSelectedPalier(null);
+                    }}
                   >
-                    <Text
-                      style={[
-                        styles.palierBtnLevel,
-                        selectedPalier === p && { color: COLORS.white },
-                      ]}
-                    >
-                      Niveau {p}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.palierBtnGain,
-                        selectedPalier === p && { color: 'rgba(255,255,255,0.9)' },
-                      ]}
-                    >
-                      {PALIER_GAINS[p]}
-                    </Text>
+                    <Text style={s.modalCancelBtnText}>Annuler</Text>
                   </TouchableOpacity>
-                ))}
-              </View>
+                  <TouchableOpacity
+                    style={[s.modalConfirmBtn, (creating || ownedPacks.length === 0) && { opacity: 0.5 }]}
+                    onPress={handleCreateProject}
+                    disabled={creating || ownedPacks.length === 0}
+                    activeOpacity={0.8}
+                  >
+                    {creating ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-circle-outline" size={17} color="#FFFFFF" />
+                        <Text style={s.modalConfirmBtnText}>Créer le projet</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
 
-              {/* Actions */}
-              <View style={styles.modalActions}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={() => {
-                    setShowProjectModal(false);
-                    setProjectNom('');
-                    setSelectedPackId(null);
-                    setSelectedPalier(null);
-                  }}
-                >
-                  <Text style={styles.cancelBtnText}>Annuler</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.confirmBtn,
-                    (creating || ownedPacks.length === 0) && { opacity: 0.5 },
-                  ]}
-                  onPress={handleCreateProject}
-                  disabled={creating || ownedPacks.length === 0}
-                >
-                  {creating ? (
-                    <ActivityIndicator color={COLORS.white} size="small" />
-                  ) : (
-                    <Text style={styles.confirmBtnText}>Créer le projet</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
+              </ScrollView>
             </View>
           </View>
         </Modal>
 
-        {/* ────────── MODAL CONFIRMATION RETRAIT ────────── */}
+        {/* ────────── MODAL RETRAIT ────────── */}
         <Modal
           visible={showWithdrawalModal}
           transparent
           animationType="fade"
           onRequestClose={() => setShowWithdrawalModal(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <Ionicons
-                name="checkmark-circle"
-                size={56}
-                color={COLORS.success}
-                style={{ alignSelf: 'center', marginBottom: 12 }}
-              />
-              <Text style={styles.modalTitle}>Confirmer le retrait</Text>
+          <View style={s.modalOverlay}>
+            <View style={s.modalSheet}>
+              <View style={s.modalDragBar} />
+
+              <View style={s.withdrawalSuccessIcon}>
+                <LinearGradient colors={['#1A6B3C', '#10B981']} style={s.withdrawalSuccessGradient}>
+                  <Ionicons name="checkmark-circle-outline" size={36} color="#FFFFFF" />
+                </LinearGradient>
+              </View>
+
+              <Text style={s.modalTitle}>Confirmer le retrait</Text>
 
               {withdrawalData && (
                 <>
-                  <View style={styles.withdrawalSummary}>
-                    <Text style={styles.withdrawalSummaryLabel}>Gain à percevoir</Text>
-                    <Text style={styles.withdrawalSummaryValue}>
-                      {formatFcfa(withdrawalData.gain_fcfa)}
-                    </Text>
+                  <View style={s.withdrawalAmountBox}>
+                    <Text style={s.withdrawalAmountLabel}>Gain à percevoir</Text>
+                    <Text style={s.withdrawalAmountValue}>{formatFcfa(withdrawalData.gain_fcfa)}</Text>
                   </View>
+
                   {withdrawalData.unlocks_all && (
-                    <View style={styles.withdrawalBonus}>
-                      <Ionicons name="sparkles" size={18} color={COLORS.secondary} />
-                      <Text style={styles.withdrawalBonusText}>
-                        Toutes vos formations seront débloquées !
-                      </Text>
+                    <View style={s.withdrawalBonusBox}>
+                      <Ionicons name="sparkles" size={17} color="#6B1A8F" />
+                      <Text style={s.withdrawalBonusText}>Toutes vos formations seront débloquées !</Text>
                     </View>
                   )}
-                  <Text style={styles.withdrawalWarning}>
-                    ⚠️ Après confirmation, votre progression de parrainage sera réinitialisée et vous
-                    serez redirigé(e) vers WhatsApp pour finaliser le retrait.
-                  </Text>
+
+                  <View style={s.withdrawalWarningBox}>
+                    <Ionicons name="warning-outline" size={16} color="#C0730A" />
+                    <Text style={s.withdrawalWarningText}>
+                      Après confirmation, votre progression sera réinitialisée et vous serez redirigé(e) vers WhatsApp.
+                    </Text>
+                  </View>
                 </>
               )}
 
-              <View style={styles.modalActions}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={() => setShowWithdrawalModal(false)}
-                >
-                  <Text style={styles.cancelBtnText}>Annuler</Text>
+              <View style={s.modalActions}>
+                <TouchableOpacity style={s.modalCancelBtn} onPress={() => setShowWithdrawalModal(false)}>
+                  <Text style={s.modalCancelBtnText}>Annuler</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.confirmBtn, { backgroundColor: COLORS.success }]}
+                  style={[s.modalConfirmBtn, { backgroundColor: '#1A6B3C' }]}
                   onPress={handleConfirmAndOpenWhatsApp}
+                  activeOpacity={0.8}
                 >
-                  <Ionicons name="logo-whatsapp" size={16} color={COLORS.white} />
-                  <Text style={styles.confirmBtnText}>Confirmer & WhatsApp</Text>
+                  <Ionicons name="logo-whatsapp" size={17} color="#FFFFFF" />
+                  <Text style={s.modalConfirmBtnText}>Confirmer & WhatsApp</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
+
       </SafeAreaView>
     </SafeAreaProvider>
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+// ─────────────────────────────────────────────────────────────────
+//  STYLES
+// ─────────────────────────────────────────────────────────────────
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#040D24' },
+
+  diagLeft: {
+    position: 'absolute', top: 0, left: -80, width: W * 0.55, height: H * 0.55,
+    backgroundColor: 'rgba(46,108,184,0.12)',
+    transform: [{ skewX: '18deg' }], zIndex: 0,
+  },
+  diagRight: {
+    position: 'absolute', top: 0, right: -80, width: W * 0.55, height: H * 0.55,
+    backgroundColor: 'rgba(46,108,184,0.12)',
+    transform: [{ skewX: '-18deg' }], zIndex: 0,
+  },
+  centerGlow: {
+    position: 'absolute', top: H * 0.04, left: W / 2 - 110, width: 220, height: 200,
+    borderRadius: 120, backgroundColor: 'rgba(74,144,217,0.08)', zIndex: 0,
+  },
+
+  /* Header */
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 50,
-    paddingBottom: 20,
-    paddingHorizontal: SPACING.lg,
+    paddingTop: 1, paddingBottom: 1,
+    alignItems: 'center', position: 'relative', zIndex: 1,
   },
-  backButton: { padding: SPACING.xs },
-  headerTitle: { fontSize: FONTS.sizes.xl, fontWeight: 'bold', color: COLORS.white },
-  content: { flex: 1, padding: SPACING.lg },
+  backBtn:    { position: 'absolute', top: 52, left: 16, zIndex: 20 },
+  backCircle: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+  },
+  africaWrap: {
+    position: 'absolute', top: 50, left: W / 2 - 55,
+    width: 110, height: 100, opacity: 0.06, zIndex: 0,
+  },
+  africaDot: {
+    position: 'absolute', width: 4, height: 4,
+    borderRadius: 2, backgroundColor: '#FFFFFF',
+  },
+  headerContent: { alignItems: 'center', zIndex: 1 },
+  logoRing: {
+    width: 78, height: 78, borderRadius: 39,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 12, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  logoCircle: {
+    width: 60, height: 60, borderRadius: 30,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 22, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.3, marginBottom: 3,
+  },
+  headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.45)', marginBottom: 10 },
+  statPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    paddingHorizontal: 14, paddingVertical: 6,
+    borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  statPillText: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.80)', letterSpacing: 0.2 },
 
-  // Code card
-  codeCard: {
-    alignItems: 'center',
-    paddingVertical: SPACING.xl,
-    marginBottom: SPACING.lg,
+  /* Liseré + carte */
+  cardLine: {
+    height: 3, backgroundColor: '#2E6CB8',
+    shadowColor: '#4A90D9', shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.70, shadowRadius: 8, elevation: 6, zIndex: 2,
   },
-  codeLabel: { fontSize: FONTS.sizes.md, color: COLORS.gray500, marginBottom: SPACING.sm },
-  codeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.gray100,
-    borderRadius: RADIUS.xl,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xl,
-    marginBottom: SPACING.sm,
-  },
-  code: {
-    fontSize: FONTS.sizes.xxxl ?? 28,
-    fontWeight: 'bold',
-    color: COLORS.primary,
-    letterSpacing: 3,
-    marginRight: SPACING.md,
-    flex: 1,
-    textAlign: 'center',
-  },
-  copyButton: { padding: SPACING.sm },
-  referralLinkText: {
-    fontSize: FONTS.sizes.xs,
-    color: COLORS.gray400,
-    marginBottom: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    textAlign: 'center',
-  },
-  shareButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.secondary,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xl,
-    borderRadius: RADIUS.full,
-    gap: SPACING.sm,
-  },
-  shareText: { fontSize: FONTS.sizes.md, fontWeight: '600', color: COLORS.white },
-  noCodePlaceholder: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
-  noCodeText: { fontSize: FONTS.sizes.md, color: COLORS.gray400 },
+  card: { flex: 1, backgroundColor: '#FFFFFF', zIndex: 2 },
+  cardContent: { paddingHorizontal: 22, paddingTop: 26, paddingBottom: 20 },
 
-  // Info banner
-  infoBanner: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginBottom: SPACING.lg,
-    backgroundColor: `${COLORS.warning}10`,
-    borderWidth: 1,
-    borderColor: `${COLORS.warning}40`,
-  },
-  infoBannerTitle: { fontSize: FONTS.sizes.md, fontWeight: '700', color: COLORS.warning },
-  infoBannerText: { fontSize: FONTS.sizes.sm, color: COLORS.gray600, lineHeight: 18, marginTop: 2 },
-  infoBannerLink: {
-    fontSize: FONTS.sizes.sm,
-    fontWeight: '700',
-    color: COLORS.primary,
-    marginTop: SPACING.sm,
-  },
+  /* Séparateur */
+  sep: { height: 1, backgroundColor: '#EBF2FF', marginVertical: 20 },
 
-  // KPIs
-  kpiGrid: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
+  /* Instruction */
+  hint: { fontSize: 14, color: '#4A6FA8', marginBottom: 14 },
+  hintBold: { fontWeight: '800', color: '#1A3A8F' },
+
+  /* ── Code block ── */
+  codeBlock: { width: '100%' },
+  codeBox: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#EBF2FF', borderRadius: 16,
+    paddingVertical: 16, paddingHorizontal: 20,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+    marginBottom: 10,
   },
+  codeText: { fontSize: 24, fontWeight: '800', color: '#0A1535', letterSpacing: 4 },
+  copyBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: '#FFFFFF', borderRadius: 20,
+    paddingVertical: 6, paddingHorizontal: 12,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
+  copyBadgeText: { fontSize: 12, fontWeight: '700', color: '#2E6CB8' },
+  linkText: {
+    fontSize: 11, color: '#A0B8D8', textAlign: 'center',
+    marginBottom: 14, paddingHorizontal: 4,
+  },
+  shareBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: '#1A3A8F', borderRadius: 14,
+    paddingVertical: 14, paddingHorizontal: 20,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.30, shadowRadius: 10, elevation: 6,
+  },
+  shareBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+  loadingCode: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 },
+  loadingCodeText: { fontSize: 14, color: '#7FA5D0' },
+
+  /* ── Warning banner ── */
+  warningBanner: {
+    flexDirection: 'row', gap: 12,
+    backgroundColor: 'rgba(192,115,10,0.08)',
+    borderRadius: 14, padding: 14,
+    borderWidth: 1.5, borderColor: 'rgba(192,115,10,0.25)',
+    marginBottom: 20,
+  },
+  warningBannerIcon: {
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: 'rgba(192,115,10,0.12)',
+    alignItems: 'center', justifyContent: 'center',
+    alignSelf: 'flex-start', marginTop: 2,
+  },
+  warningBannerTitle: { fontSize: 13, fontWeight: '800', color: '#C0730A', marginBottom: 4 },
+  warningBannerText:  { fontSize: 12, color: '#7A5518', lineHeight: 17, marginBottom: 8 },
+  warningBannerLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  warningBannerLinkText: { fontSize: 13, fontWeight: '700', color: '#2E6CB8' },
+
+  /* ── KPIs ── */
+  kpiRow: { flexDirection: 'row', gap: 10 },
   kpiCard: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    alignItems: 'center',
-    ...SHADOWS.small,
+    flex: 1, backgroundColor: '#F8FAFF',
+    borderRadius: 14, padding: 14, alignItems: 'center',
+    borderWidth: 1.5, borderColor: '#D4E3F5',
   },
-  kpiValue: {
-    fontSize: FONTS.sizes.xxl,
-    fontWeight: 'bold',
-    color: COLORS.primary,
-  },
-  kpiLabel: {
-    fontSize: FONTS.sizes.xs,
-    color: COLORS.gray500,
-    textAlign: 'center',
-    marginTop: 2,
-  },
+  kpiValue: { fontSize: 26, fontWeight: '800', marginBottom: 4 },
+  kpiLabel: { fontSize: 11, color: '#7FA5D0', textAlign: 'center', fontWeight: '600' },
 
-  // Goal card
-  goalCard: { marginBottom: SPACING.lg },
-  goalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
+  /* ── Goal block ── */
+  goalBlock: {
+    backgroundColor: '#F8FAFF', borderRadius: 18, padding: 18,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
   },
-  goalTitle: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.black },
-  goalProject: { fontSize: FONTS.sizes.md, color: COLORS.gray600, marginBottom: 4 },
-  goalPalier: { fontSize: FONTS.sizes.md, color: COLORS.gray600, marginBottom: 4 },
-  goalGain: { fontSize: FONTS.sizes.md, color: COLORS.gray600, marginBottom: SPACING.md },
-  bold: { fontWeight: 'bold', color: COLORS.black },
-  progressSection: { marginBottom: SPACING.md },
-  progressLabel: { fontSize: FONTS.sizes.sm, color: COLORS.gray500, marginBottom: SPACING.xs },
-  progressBar: {
-    height: 8,
-    backgroundColor: COLORS.gray100,
-    borderRadius: 4,
+  goalHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16,
+  },
+  goalIconWrap: {
+    width: 42, height: 42, borderRadius: 21,
+    backgroundColor: 'rgba(192,115,10,0.10)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: 'rgba(192,115,10,0.20)',
+  },
+  goalTitle:   { fontSize: 15, fontWeight: '800', color: '#0A1535' },
+  goalProject: { fontSize: 12, color: '#7FA5D0', marginTop: 2 },
+  goalPalierBadge: {
+    backgroundColor: '#1A3A8F', borderRadius: 10,
+    paddingVertical: 4, paddingHorizontal: 10,
+  },
+  goalPalierBadgeText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+
+  goalDetailsRow: {
+    flexDirection: 'row', marginBottom: 18,
+    backgroundColor: '#EBF2FF', borderRadius: 12,
+    borderWidth: 1, borderColor: '#D4E3F5',
     overflow: 'hidden',
   },
-  progressFill: {
-    height: '100%',
-    backgroundColor: COLORS.secondary,
-    borderRadius: 4,
-  },
-  progressText: { fontSize: FONTS.sizes.xs, color: COLORS.gray500, marginTop: 4 },
-  palierBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: `${COLORS.success}15`,
-    padding: SPACING.sm,
-    borderRadius: RADIUS.md,
-    marginBottom: SPACING.md,
-  },
-  palierBadgeText: { fontSize: FONTS.sizes.md, fontWeight: '600', color: COLORS.success },
-  withdrawalBtn: { borderRadius: RADIUS.lg, overflow: 'hidden', marginTop: SPACING.sm },
-  withdrawalBtnGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.md,
-    gap: SPACING.sm,
-  },
-  withdrawalBtnText: { color: COLORS.white, fontWeight: 'bold', fontSize: FONTS.sizes.md },
+  goalDetail: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  goalDetailLabel: { fontSize: 11, color: '#7FA5D0', marginBottom: 4 },
+  goalDetailValue: { fontSize: 14, fontWeight: '800', color: '#0A1535' },
+  goalDetailDivider: { width: 1, backgroundColor: '#D4E3F5' },
 
-  // No goal
-  noGoalCard: {
-    alignItems: 'center',
-    paddingVertical: SPACING.xl,
-    marginBottom: SPACING.lg,
+  progressSection: { marginBottom: 14 },
+  progressLabelRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  progressLabel: { fontSize: 12, color: '#7FA5D0' },
+  progressPct:   { fontSize: 12, fontWeight: '800', color: '#1A3A8F' },
+  progressBarBg: {
+    height: 8, backgroundColor: '#D4E3F5', borderRadius: 4, overflow: 'hidden',
   },
-  noGoalTitle: {
-    fontSize: FONTS.sizes.lg,
-    fontWeight: 'bold',
-    color: COLORS.black,
-    marginTop: SPACING.md,
-    marginBottom: SPACING.sm,
+  progressBarFill: { height: '100%', borderRadius: 4 },
+  progressSub: { fontSize: 11, color: '#A0B8D8', marginTop: 6 },
+
+  palierReachedBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: 'rgba(26,107,60,0.10)',
+    borderRadius: 10, padding: 10, marginBottom: 12,
+    borderWidth: 1, borderColor: 'rgba(26,107,60,0.20)',
   },
+  palierReachedText: { fontSize: 13, fontWeight: '700', color: '#1A6B3C' },
+
+  withdrawBtn: { borderRadius: 14, overflow: 'hidden', marginTop: 4 },
+  withdrawBtnGradient: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 14, gap: 8,
+  },
+  withdrawBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+
+  /* ── No goal ── */
+  noGoalBlock: {
+    alignItems: 'center', paddingVertical: 24,
+    backgroundColor: '#F8FAFF', borderRadius: 18,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
+  noGoalIconWrap: {
+    width: 68, height: 68, borderRadius: 34,
+    backgroundColor: '#EBF2FF',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+    marginBottom: 14,
+  },
+  noGoalTitle: { fontSize: 16, fontWeight: '800', color: '#0A1535', marginBottom: 8 },
   noGoalText: {
-    fontSize: FONTS.sizes.md,
-    color: COLORS.gray500,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: SPACING.lg,
-    paddingHorizontal: SPACING.md,
+    fontSize: 13, color: '#7FA5D0', textAlign: 'center',
+    lineHeight: 19, marginBottom: 20, paddingHorizontal: 20,
   },
   createGoalBtn: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xl,
-    borderRadius: RADIUS.lg,
+    flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: '#1A3A8F', borderRadius: 14,
+    paddingVertical: 13, paddingHorizontal: 24,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25, shadowRadius: 8, elevation: 5,
   },
-  createGoalBtnText: { color: COLORS.white, fontWeight: '700', fontSize: FONTS.sizes.md },
+  createGoalBtnLocked: { backgroundColor: '#7FA5D0' },
+  createGoalBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
 
-  // Paliers
-  section: { marginBottom: SPACING.xl },
-  sectionTitle: {
-    fontSize: FONTS.sizes.lg,
-    fontWeight: 'bold',
-    color: COLORS.black,
-    marginBottom: SPACING.md,
+  /* ── Paliers list ── */
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: '#0A1535', marginBottom: 14 },
+
+  palierRow: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: '#EBF2FF',
+    position: 'relative',
   },
-  palierCard: { marginBottom: SPACING.sm },
-  palierCardActive: { borderWidth: 2, borderColor: COLORS.primary },
-  palierRow: { flexDirection: 'row', alignItems: 'center' },
-  palierLevel: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
+  palierRowActive: {
+    backgroundColor: '#EBF2FF', borderRadius: 12,
+    paddingHorizontal: 10, marginHorizontal: -10,
+    borderBottomColor: 'transparent',
   },
-  palierLevelText: { color: COLORS.white, fontWeight: 'bold', fontSize: FONTS.sizes.sm },
+  palierBadge: {
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: '#EBF2FF',
+    alignItems: 'center', justifyContent: 'center',
+    marginRight: 14,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
+  palierBadgeActive: {
+    backgroundColor: '#1A3A8F', borderColor: '#1A3A8F',
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.30, shadowRadius: 6, elevation: 4,
+  },
+  palierBadgeText: { fontSize: 12, fontWeight: '800', color: '#4A6FA8' },
   palierInfo: { flex: 1 },
-  palierDesc: { fontSize: FONTS.sizes.sm, color: COLORS.gray600 },
-  palierGain: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.success },
-  palierBonus: { fontSize: FONTS.sizes.xs, color: COLORS.secondary, fontStyle: 'italic' },
+  palierDesc: { fontSize: 12, color: '#7FA5D0', marginBottom: 3 },
+  palierGain: { fontSize: 15, fontWeight: '800', color: '#1A6B3C' },
+  palierBonus: { fontSize: 11, color: '#6B1A8F', fontStyle: 'italic', marginTop: 2 },
+  palierActiveDot: {
+    width: 22, height: 22, borderRadius: 11,
+    backgroundColor: '#1A6B3C',
+    alignItems: 'center', justifyContent: 'center',
+  },
 
-  // Parrain
-  parrainCard: { marginBottom: SPACING.lg },
-  parrainInfo: { flexDirection: 'row', alignItems: 'center' },
+  /* ── Parrain ── */
+  parrainCard: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#EBF2FF', borderRadius: 14,
+    padding: 14, marginBottom: 4,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
   parrainAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: COLORS.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
+    width: 46, height: 46, borderRadius: 23,
+    backgroundColor: '#1A3A8F',
+    alignItems: 'center', justifyContent: 'center',
+    marginRight: 12,
   },
-  parrainInitials: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.white },
-  parrainName: { fontSize: FONTS.sizes.lg, fontWeight: '600', color: COLORS.black },
-  parrainCity: { fontSize: FONTS.sizes.sm, color: COLORS.gray500 },
+  parrainInitials: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
+  parrainName: { fontSize: 14, fontWeight: '800', color: '#0A1535' },
+  parrainCity: { fontSize: 12, color: '#7FA5D0', marginTop: 2 },
+  parrainVerified: {
+    width: 26, height: 26, borderRadius: 13,
+    backgroundColor: '#1A6B3C',
+    alignItems: 'center', justifyContent: 'center',
+  },
 
-  // Filleuls
-  emptyCard: { alignItems: 'center', paddingVertical: SPACING.xxl },
-  emptyText: { fontSize: FONTS.sizes.lg, color: COLORS.gray500, marginTop: SPACING.md },
-  emptyHint: { fontSize: FONTS.sizes.sm, color: COLORS.gray400, marginTop: SPACING.xs },
-  filleulCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SPACING.sm,
+  /* ── Filleuls ── */
+  loadingWrap: { alignItems: 'center', paddingVertical: 30 },
+  emptyWrap: {
+    alignItems: 'center', paddingVertical: 28,
+    backgroundColor: '#F8FAFF', borderRadius: 16,
+    borderWidth: 1.5, borderColor: '#D4E3F5', gap: 8,
   },
+  emptyIconWrap: {
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: '#EBF2FF',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
+  emptyTitle: { fontSize: 14, fontWeight: '700', color: '#4A6FA8' },
+  emptySub:   { fontSize: 12, color: '#A0B8D8' },
+
+  filleulRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  filleulRowBorder: { borderTopWidth: 1, borderTopColor: '#EBF2FF' },
   filleulAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: '#1A3A8F',
+    alignItems: 'center', justifyContent: 'center', marginRight: 12,
   },
-  filleulInitials: { fontSize: FONTS.sizes.md, fontWeight: 'bold', color: COLORS.white },
+  filleulInitials: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
   filleulInfo: { flex: 1 },
-  filleulName: { fontSize: FONTS.sizes.md, fontWeight: '600', color: COLORS.black },
-  filleulCity: { fontSize: FONTS.sizes.sm, color: COLORS.gray500 },
-  filleulDate: { fontSize: FONTS.sizes.xs, color: COLORS.gray400 },
-  packBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: RADIUS.md,
-  },
-  packBadgeText: { fontSize: FONTS.sizes.xs, fontWeight: '600' },
+  filleulName: { fontSize: 13, fontWeight: '700', color: '#0A1535' },
+  filleulCity: { fontSize: 11, color: '#7FA5D0', marginTop: 1 },
+  filleulDate: { fontSize: 10, color: '#A0B8D8', marginTop: 1 },
 
-  // Info
-  infoCard: {
-    backgroundColor: `${COLORS.secondary}10`,
+  packStatusBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingVertical: 4, paddingHorizontal: 9, borderRadius: 10,
     borderWidth: 1,
-    borderColor: `${COLORS.secondary}30`,
-    marginBottom: SPACING.xl,
   },
-  infoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SPACING.md,
-    gap: SPACING.sm,
+  packStatusBought: {
+    backgroundColor: 'rgba(26,107,60,0.08)', borderColor: 'rgba(26,107,60,0.20)',
   },
-  infoTitle: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.secondary },
-  infoText: { fontSize: FONTS.sizes.md, color: COLORS.gray600, lineHeight: 24 },
+  packStatusPending: {
+    backgroundColor: 'rgba(127,165,208,0.10)', borderColor: 'rgba(127,165,208,0.25)',
+  },
+  packStatusText: { fontSize: 11, fontWeight: '700' },
 
-  // Modals
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+  /* ── How it works ── */
+  howItWorks: {
+    backgroundColor: '#F8FAFF', borderRadius: 16, padding: 16,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
   },
-  modalCard: {
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: SPACING.xl,
-    paddingBottom: 36,
-    maxHeight: '90%',
+  howItWorksHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16,
+  },
+  howItWorksIcon: {
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: '#EBF2FF',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
+  howItWorksTitle: { fontSize: 15, fontWeight: '800', color: '#0A1535' },
+  howStep: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 10,
+  },
+  howStepNum: {
+    width: 24, height: 24, borderRadius: 12,
+    backgroundColor: '#1A3A8F',
+    alignItems: 'center', justifyContent: 'center',
+    marginTop: 1,
+  },
+  howStepNumText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  howStepText: { flex: 1, fontSize: 13, color: '#4A6FA8', lineHeight: 19 },
+  howWarning: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: 'rgba(192,115,10,0.08)', borderRadius: 10,
+    padding: 11, marginTop: 8,
+    borderWidth: 1, borderColor: 'rgba(192,115,10,0.20)',
+  },
+  howWarningText: { flex: 1, fontSize: 12, color: '#7A5518', lineHeight: 17 },
+
+  /* ── Modals ── */
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(4,13,36,0.65)', justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 26, borderTopRightRadius: 26,
+    paddingHorizontal: 24, paddingTop: 14, paddingBottom: 36,
+    maxHeight: '92%',
   },
   modalDragBar: {
-    width: 40,
-    height: 4,
-    backgroundColor: COLORS.gray200,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: SPACING.lg,
+    width: 40, height: 4, backgroundColor: '#D4E3F5',
+    borderRadius: 2, alignSelf: 'center', marginBottom: 18,
   },
-  modalTitle: {
-    fontSize: FONTS.sizes.xl,
-    fontWeight: 'bold',
-    color: COLORS.black,
-    marginBottom: SPACING.lg,
-    textAlign: 'center',
+  modalCardLine: {
+    height: 2, backgroundColor: '#2E6CB8',
+    marginHorizontal: -24, marginBottom: 20,
+    shadowColor: '#4A90D9', shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.50, shadowRadius: 6, elevation: 4,
   },
-  fieldLabel: {
-    fontSize: FONTS.sizes.sm,
-    fontWeight: '600',
-    color: COLORS.gray600,
-    marginBottom: SPACING.xs,
-    marginTop: SPACING.md,
+  modalTitleRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18,
   },
-  textInput: {
-    backgroundColor: COLORS.gray100,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    fontSize: FONTS.sizes.md,
-    color: COLORS.black,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray200,
+  modalTitleIcon: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: '#EBF2FF',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: '#D4E3F5',
   },
-  noPacksWarning: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: `${COLORS.warning}15`,
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    marginBottom: SPACING.sm,
+  modalTitle: { fontSize: 17, fontWeight: '800', color: '#0A1535', flex: 1 },
+
+  /* Champs modal */
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#4A6FA8', marginBottom: 8, marginTop: 16 },
+  fieldInput: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    borderRadius: 12, borderWidth: 2, borderColor: '#D4E3F5',
+    backgroundColor: '#F8FAFF',
+    paddingVertical: 12, paddingHorizontal: 14, marginBottom: 4,
   },
-  noPacksWarningText: { fontSize: FONTS.sizes.sm, color: COLORS.warning, flex: 1 },
+  fieldInputFocused: { borderColor: '#F5A623', backgroundColor: '#FFFBF0' },
+  fieldInputFilled:  { borderColor: '#1A3A8F', backgroundColor: '#EBF2FF' },
+  fieldTextInput: { flex: 1, fontSize: 14, fontWeight: '600', color: '#0A1535' },
+
+  noPackWarn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: 'rgba(192,115,10,0.08)', borderRadius: 10,
+    padding: 12, marginBottom: 4,
+    borderWidth: 1, borderColor: 'rgba(192,115,10,0.20)',
+  },
+  noPackWarnText: { flex: 1, fontSize: 12, color: '#C0730A' },
+
   packOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray200,
-    marginBottom: SPACING.sm,
-    backgroundColor: COLORS.white,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    padding: 13, borderRadius: 12,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+    marginBottom: 8, backgroundColor: '#FFFFFF',
   },
-  packOptionActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: `${COLORS.primary}08`,
-  },
-  packOptionText: { fontSize: FONTS.sizes.md, color: COLORS.gray700, flex: 1 },
-  paliersGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
+  packOptionActive: { borderColor: '#1A3A8F', backgroundColor: '#EBF2FF' },
+  packOptionText: { flex: 1, fontSize: 13, color: '#4A6FA8' },
+  packOptionTextActive: { fontWeight: '700', color: '#0A1535' },
+
+  paliersGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   palierBtn: {
-    width: '47%',
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray200,
-    alignItems: 'center',
-    backgroundColor: COLORS.white,
+    width: '47%', padding: 14, borderRadius: 12,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+    alignItems: 'center', backgroundColor: '#F8FAFF',
   },
   palierBtnActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#1A3A8F', borderColor: '#1A3A8F',
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25, shadowRadius: 6, elevation: 4,
   },
-  palierBtnLevel: {
-    fontSize: FONTS.sizes.md,
-    fontWeight: '700',
-    color: COLORS.gray700,
-  },
-  palierBtnGain: {
-    fontSize: FONTS.sizes.xs,
-    color: COLORS.gray500,
-    marginTop: 2,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginTop: SPACING.xl,
-  },
-  cancelBtn: {
-    flex: 1,
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray200,
-    alignItems: 'center',
-  },
-  cancelBtnText: { fontSize: FONTS.sizes.md, fontWeight: '600', color: COLORS.gray600 },
-  confirmBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  confirmBtnText: { fontSize: FONTS.sizes.md, fontWeight: '700', color: COLORS.white },
+  palierBtnLevel: { fontSize: 14, fontWeight: '800', color: '#0A1535', marginBottom: 3 },
+  palierBtnGain:  { fontSize: 11, color: '#7FA5D0' },
 
-  // Withdrawal modal
-  withdrawalSummary: {
-    backgroundColor: `${COLORS.success}10`,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
+  modalActions: { flexDirection: 'row', gap: 12, marginTop: 22 },
+  modalCancelBtn: {
+    flex: 1, paddingVertical: 13, borderRadius: 12,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
     alignItems: 'center',
-    marginBottom: SPACING.md,
   },
-  withdrawalSummaryLabel: { fontSize: FONTS.sizes.sm, color: COLORS.gray500 },
-  withdrawalSummaryValue: {
-    fontSize: FONTS.sizes.xxl,
-    fontWeight: 'bold',
-    color: COLORS.success,
-    marginTop: 4,
+  modalCancelBtnText: { fontSize: 14, fontWeight: '700', color: '#7FA5D0' },
+  modalConfirmBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 13, borderRadius: 12,
+    backgroundColor: '#1A3A8F', gap: 6,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25, shadowRadius: 8, elevation: 5,
   },
-  withdrawalBonus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: `${COLORS.secondary}15`,
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    marginBottom: SPACING.md,
+  modalConfirmBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+
+  /* Withdrawal modal */
+  withdrawalSuccessIcon: {
+    alignSelf: 'center', marginBottom: 16,
+    borderRadius: 40,
+    shadowColor: '#10B981', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.30, shadowRadius: 10, elevation: 6,
   },
-  withdrawalBonusText: { fontSize: FONTS.sizes.sm, color: COLORS.secondary, fontWeight: '600' },
-  withdrawalWarning: {
-    fontSize: FONTS.sizes.sm,
-    color: COLORS.gray500,
-    textAlign: 'center',
-    marginBottom: SPACING.lg,
-    lineHeight: 20,
+  withdrawalSuccessGradient: {
+    width: 72, height: 72, borderRadius: 36,
+    alignItems: 'center', justifyContent: 'center',
   },
+  withdrawalAmountBox: {
+    backgroundColor: 'rgba(26,107,60,0.08)', borderRadius: 14,
+    padding: 16, alignItems: 'center', marginBottom: 12,
+    borderWidth: 1.5, borderColor: 'rgba(26,107,60,0.20)',
+  },
+  withdrawalAmountLabel: { fontSize: 12, color: '#7FA5D0', marginBottom: 4 },
+  withdrawalAmountValue: { fontSize: 26, fontWeight: '800', color: '#1A6B3C' },
+  withdrawalBonusBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: 'rgba(107,26,143,0.08)', borderRadius: 12,
+    padding: 12, marginBottom: 12,
+    borderWidth: 1, borderColor: 'rgba(107,26,143,0.20)',
+  },
+  withdrawalBonusText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#6B1A8F' },
+  withdrawalWarningBox: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: 'rgba(192,115,10,0.08)', borderRadius: 12,
+    padding: 12, marginBottom: 8,
+    borderWidth: 1, borderColor: 'rgba(192,115,10,0.20)',
+  },
+  withdrawalWarningText: { flex: 1, fontSize: 12, color: '#7A5518', lineHeight: 17 },
 });

@@ -1,3 +1,6 @@
+// screens/wallet/DepositScreen.tsx
+// Identité visuelle cohérente : bleu profond & blanc · or à 3% (carte montant sélectionnée)
+
 import React, { useState } from 'react';
 import {
   View,
@@ -8,25 +11,48 @@ import {
   ScrollView,
   Modal,
   ActivityIndicator,
+  StatusBar,
+  Dimensions,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { Button, Card } from '../../components';
 import { useWalletStore } from '../../store/walletStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+
+// ─────────────────────────────────────────────────────────
+//  PALETTE (identique OtpVerificationScreen)
+//  Bleu nuit   #040D24  #0A1535  #0D2060
+//  Bleu moyen  #1A3A8F  #2E6CB8  #4A90D9
+//  Bleu pâle   #EBF2FF  #F0F5FF  #F8FAFF
+//  Blanc       #FFFFFF
+// ─────────────────────────────────────────────────────────
+
+const { width: W, height: H } = Dimensions.get('window');
 
 interface DepositScreenProps {
   navigation: any;
 }
 
-// Montants disponibles pour le dépôt (activation de compte uniquement)
 const DEPOSIT_AMOUNTS = [
-  { amount: 1000,  label: '1 000 FCFA',  note: 'Activation compte' },
-  { amount: 5000,  label: '5 000 FCFA',  note: '' },
-  { amount: 10000, label: '10 000 FCFA', note: 'Prix d\'un pack' },
-  { amount: 20000, label: '20 000 FCFA', note: '2 packs' },
+  { amount: 1000,  label: '1 000',  sub: 'FCFA', note: 'Activation compte', icon: 'key-outline' },
+  { amount: 5000,  label: '5 000',  sub: 'FCFA', note: '',                  icon: 'wallet-outline' },
+  { amount: 10000, label: '10 000', sub: 'FCFA', note: 'Prix d\'un pack',   icon: 'cube-outline' },
+  { amount: 20000, label: '20 000', sub: 'FCFA', note: '2 packs',           icon: 'layers-outline' },
+];
+
+// ── Silhouette Afrique ───────────────────────────────────
+const AFRICA_DOTS: [number, number][] = [
+  [3,0],[4,0],[5,0],
+  [2,1],[3,1],[4,1],[5,1],[6,1],
+  [1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],
+  [1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],
+  [2,4],[3,4],[4,4],[5,4],[6,4],[7,4],
+  [2,5],[3,5],[4,5],[5,5],[6,5],
+  [3,6],[4,6],[5,6],
+  [3,7],[4,7],[5,7],
+  [4,8],[5,8],
+  [4,9],
 ];
 
 export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
@@ -102,8 +128,7 @@ export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
       [
         { text: 'Non', style: 'cancel' },
         {
-          text: 'Oui',
-          style: 'destructive',
+          text: 'Oui', style: 'destructive',
           onPress: () => {
             setShowWebView(false);
             setPaymentUrl('');
@@ -114,120 +139,224 @@ export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
     );
   };
 
+  const isButtonActive = !!selectedAmount && !isLoading;
+
   return (
     <>
       <SafeAreaProvider>
-        <SafeAreaView style={styles.container}>
-          <LinearGradient colors={[COLORS.primary, COLORS.primaryLight]} style={styles.header}>
-            <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-              <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+        <SafeAreaView style={s.root}>
+          <StatusBar barStyle="light-content" />
+
+          {/* ── FOND bleu profond ── */}
+          <LinearGradient
+            colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
+            start={{ x: 0.5, y: 1 }}
+            end={{ x: 0.5, y: 0 }}
+            style={s.bgGradient}
+          />
+
+          {/* Panneaux latéraux */}
+          <View style={s.diagLeft} />
+          <View style={s.diagRight} />
+          <View style={s.centerGlow} />
+
+          {/* ── HEADER ── */}
+          <View style={s.header}>
+            <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
+              <View style={s.backCircle}>
+                <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+              </View>
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Recharger</Text>
-            <View style={{ width: 24 }} />
-          </LinearGradient>
 
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Info : le dépôt n'est pas pour acheter des points */}
-            <Card style={styles.infoTopCard}>
-              <Ionicons name="information-circle" size={22} color={COLORS.primary} />
+            {/* Afrique filigrane */}
+            <View style={s.africaWrap} pointerEvents="none">
+              {AFRICA_DOTS.map(([col, row], i) => (
+                <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
+              ))}
+            </View>
+
+            <View style={s.headerContent}>
+              <View style={s.logoRing}>
+                <LinearGradient
+                  colors={['#1A3A8F', '#2E6CB8', '#4A90D9']}
+                  style={s.logoCircle}
+                >
+                  <Ionicons name="card-outline" size={34} color="#FFFFFF" />
+                </LinearGradient>
+              </View>
+              <Text style={s.headerTitle}>Recharger</Text>
+              <Text style={s.headerSub}>Paiement sécurisé via MoneyFusion</Text>
+              <View style={s.badgePill}>
+                <Ionicons name="shield-checkmark-outline" size={13} color="#4A90D9" />
+                <Text style={s.badgePillText}>Orange Money · MTN Mobile Money</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* ── Liseré bleu vif ── */}
+          <View style={s.cardLine} />
+
+          {/* ── CARTE ── */}
+          <ScrollView
+            style={s.card}
+            contentContainerStyle={s.cardContent}
+            showsVerticalScrollIndicator={false}
+          >
+
+            {/* Bandeau info */}
+            <View style={s.infoBanner}>
+              <View style={s.infoBannerIcon}>
+                <Ionicons name="information-circle-outline" size={18} color="#2E6CB8" />
+              </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.infoTopTitle}>À quoi sert le dépôt ?</Text>
-                <Text style={styles.infoTopText}>
-                  Le dépôt sert uniquement à l'activation de votre compte (1 000 FCFA).{'\n'}
-                  Pour acheter un pack de formation (10 000 FCFA), rendez-vous dans{' '}
-                  <Text style={{ fontWeight: 'bold' }}>Formations</Text>.
+                <Text style={s.infoBannerTitle}>À quoi sert le dépôt ?</Text>
+                <Text style={s.infoBannerText}>
+                  Le dépôt sert  à l'activation (1 000 FCFA),à l'achat d'un pack de formation ou pour le transfert a un proche
                 </Text>
               </View>
-            </Card>
+            </View>
 
-            <Card style={styles.card}>
-              <Text style={styles.label}>Choisissez un montant</Text>
-              <Text style={styles.sublabel}>Paiement sécurisé via MoneyFusion</Text>
+            {/* Titre grille */}
+            <Text style={s.hint}>
+              Choisissez un <Text style={s.hintBold}>montant</Text>
+            </Text>
 
-              <View style={styles.amountsGrid}>
-                {DEPOSIT_AMOUNTS.map((item) => {
-                  const isActive = selectedAmount === item.amount;
-                  return (
-                    <TouchableOpacity
-                      key={item.amount}
-                      style={[styles.amountCard, isActive && styles.amountCardActive]}
-                      onPress={() => setSelectedAmount(item.amount)}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={[styles.amountLabel, isActive && styles.amountLabelActive]}>
-                        {item.label}
+            {/* ── Grille montants ── */}
+            <View style={s.amountsGrid}>
+              {DEPOSIT_AMOUNTS.map((item) => {
+                const isSelected = selectedAmount === item.amount;
+                return (
+                  <TouchableOpacity
+                    key={item.amount}
+                    style={[s.amountCard, isSelected && s.amountCardActive]}
+                    onPress={() => setSelectedAmount(item.amount)}
+                    activeOpacity={0.75}
+                  >
+                    {isSelected && (
+                      <View style={s.amountCheck}>
+                        <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                      </View>
+                    )}
+                    <Ionicons
+                      name={item.icon as any}
+                      size={22}
+                      color={isSelected ? '#FFFFFF' : '#4A90D9'}
+                      style={{ marginBottom: 8 }}
+                    />
+                    <Text style={[s.amountLabel, isSelected && s.amountLabelActive]}>
+                      {item.label}
+                    </Text>
+                    <Text style={[s.amountSub, isSelected && { color: 'rgba(255,255,255,0.75)' }]}>
+                      {item.sub}
+                    </Text>
+                    {item.note ? (
+                      <Text style={[s.amountNote, isSelected && { color: 'rgba(255,255,255,0.65)' }]}>
+                        {item.note}
                       </Text>
-                      {item.note ? (
-                        <Text style={[styles.amountNote, isActive && { color: COLORS.white }]}>
-                          {item.note}
-                        </Text>
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
-              {selectedAmount && (
-                <View style={styles.summaryBox}>
-                  <Text style={styles.summaryLabel}>Montant à payer</Text>
-                  <Text style={styles.summaryValue}>
-                    {selectedAmount.toLocaleString()} FCFA
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.infoBox}>
-                <Ionicons name="shield-checkmark" size={20} color={COLORS.success} />
-                <Text style={[styles.infoText, { color: COLORS.success }]}>
-                  Paiement sécurisé via MoneyFusion (Orange Money, MTN Mobile Money)
+            {/* Récap montant */}
+            {selectedAmount && (
+              <View style={s.summaryBox}>
+                <Text style={s.summaryLabel}>Montant sélectionné</Text>
+                <Text style={s.summaryValue}>
+                  {selectedAmount.toLocaleString()} <Text style={s.summaryCurrency}>FCFA</Text>
                 </Text>
               </View>
-            </Card>
+            )}
 
-            <Button
-              title={selectedAmount ? `Payer ${selectedAmount.toLocaleString()} FCFA` : 'Sélectionnez un montant'}
+            {/* Séparateur */}
+            <View style={s.sep} />
+
+            {/* Bouton payer */}
+            <TouchableOpacity
+              style={[s.submitBtn, !isButtonActive && s.submitBtnDisabled]}
               onPress={handleInitiateDeposit}
-              loading={isLoading}
-              disabled={!selectedAmount}
-              style={styles.button}
-            />
+              disabled={!isButtonActive}
+              activeOpacity={0.8}
+            >
+              {isLoading ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="lock-closed-outline" size={18} color="#FFFFFF" />
+                  <Text style={s.submitBtnText}>
+                    {selectedAmount
+                      ? `Payer ${selectedAmount.toLocaleString()} FCFA`
+                      : 'Sélectionnez un montant'}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            {/* Retour */}
+            <TouchableOpacity
+              style={s.backToLink}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="arrow-back" size={13} color="#7FA5D0" />
+              <Text style={s.backToLinkText}>Retour au portefeuille</Text>
+            </TouchableOpacity>
 
           </ScrollView>
+
+          {/* Points de progression */}
+          <View style={s.progressHint}>
+            <View style={[s.progressDot, s.progressDotDone]} />
+            <View style={[s.progressDot, s.progressDotActive]} />
+          </View>
+
         </SafeAreaView>
       </SafeAreaProvider>
 
-      {/* Loading Modal */}
+      {/* ── Loading Modal ── */}
       <Modal visible={showLoading} transparent animationType="fade">
-        <View style={styles.loadingOverlay}>
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
-            <Text style={styles.loadingText}>Connexion à MoneyFusion...</Text>
-          </View>
+        <View style={s.loadingOverlay}>
+          <LinearGradient
+            colors={['#0A1535', '#1A3A8F']}
+            style={s.loadingBox}
+          >
+            <View style={s.loadingSpinnerRing}>
+              <ActivityIndicator size="large" color="#4A90D9" />
+            </View>
+            <Text style={s.loadingTitle}>Connexion sécurisée</Text>
+            <Text style={s.loadingText}>Connexion à MoneyFusion…</Text>
+          </LinearGradient>
         </View>
       </Modal>
 
-      {/* WebView Modal */}
+      {/* ── WebView Modal ── */}
       <Modal visible={showWebView} animationType="slide" onRequestClose={handleCloseWebView}>
-        <View style={styles.webViewContainer}>
-          <View style={styles.webViewHeader}>
-            <TouchableOpacity onPress={handleCloseWebView} style={styles.closeButton}>
-              <Ionicons name="close" size={28} color={COLORS.white} />
+        <View style={s.webViewContainer}>
+          <LinearGradient
+            colors={['#040D24', '#0D2060']}
+            style={s.webViewHeader}
+          >
+            <TouchableOpacity onPress={handleCloseWebView} style={s.wvBackCircle}>
+              <Ionicons name="close" size={20} color="#FFFFFF" />
             </TouchableOpacity>
-            <Text style={styles.webViewTitle}>Paiement MoneyFusion</Text>
+            <Text style={s.webViewTitle}>Paiement MoneyFusion</Text>
             {isChecking ? (
-              <ActivityIndicator color={COLORS.white} />
+              <ActivityIndicator color="#4A90D9" />
             ) : (
-              <View style={{ width: 28 }} />
+              <View style={{ width: 36 }} />
             )}
-          </View>
+          </LinearGradient>
+          <View style={s.webViewCardLine} />
           <WebView
             source={{ uri: paymentUrl }}
-            style={styles.webView}
+            style={s.webView}
             onNavigationStateChange={handleWebViewNavigationChange}
             startInLoadingState
             renderLoading={() => (
-              <View style={styles.webViewLoading}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
+              <View style={s.webViewLoading}>
+                <ActivityIndicator size="large" color="#2E6CB8" />
+                <Text style={{ color: '#4A6FA8', marginTop: 10, fontSize: 14 }}>Chargement…</Text>
               </View>
             )}
           />
@@ -237,130 +366,277 @@ export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+// ─────────────────────────────────────────────────────────────────
+//  STYLES
+// ─────────────────────────────────────────────────────────────────
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#040D24' },
+
+  bgGradient: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 0,
+  },
+
+  /* ── Décors fond ── */
+  diagLeft: {
+    position: 'absolute', top: 0, left: -80, width: W * 0.55, height: H * 0.55,
+    backgroundColor: 'rgba(46,108,184,0.12)',
+    transform: [{ skewX: '18deg' }], zIndex: 0,
+  },
+  diagRight: {
+    position: 'absolute', top: 0, right: -80, width: W * 0.55, height: H * 0.55,
+    backgroundColor: 'rgba(46,108,184,0.12)',
+    transform: [{ skewX: '-18deg' }], zIndex: 0,
+  },
+  centerGlow: {
+    position: 'absolute', top: H * 0.05, left: W / 2 - 110, width: 220, height: 240,
+    borderRadius: 120, backgroundColor: 'rgba(74,144,217,0.08)', zIndex: 0,
+  },
+
+  /* ── Header ── */
   header: {
-    flexDirection: 'row',
+    paddingTop: 1, paddingBottom: 5,
+    alignItems: 'center', position: 'relative', zIndex: 1,
+  },
+  backBtn:    { position: 'absolute', top: 52, left: 16, zIndex: 20 },
+  backCircle: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+  },
+
+  /* Afrique filigrane */
+  africaWrap: {
+    position: 'absolute', top: 50, left: W / 2 - 55,
+    width: 110, height: 100, opacity: 0.06, zIndex: 0,
+  },
+  africaDot: {
+    position: 'absolute', width: 4, height: 4,
+    borderRadius: 2, backgroundColor: '#FFFFFF',
+  },
+
+  /* Logo */
+  headerContent: { alignItems: 'center', zIndex: 1 },
+  logoRing: {
+    width: 86, height: 86, borderRadius: 43,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 16,
+    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  logoCircle: {
+    width: 68, height: 68, borderRadius: 34,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 24, fontWeight: '800', color: '#FFFFFF',
+    letterSpacing: 0.3, marginBottom: 4,
+  },
+  headerSub: {
+    fontSize: 13, color: 'rgba(255,255,255,0.50)', marginBottom: 10,
+  },
+  badgePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    paddingHorizontal: 14, paddingVertical: 6,
+    borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  badgePillText: {
+    fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.80)', letterSpacing: 0.2,
+  },
+
+  /* ── Liseré + Carte ── */
+  cardLine: {
+    height: 3, backgroundColor: '#2E6CB8',
+    shadowColor: '#4A90D9', shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.70, shadowRadius: 8, elevation: 6, zIndex: 2,
+  },
+  card: {
+    flex: 1, backgroundColor: '#FFFFFF', zIndex: 2,
+  },
+  cardContent: {
+    paddingHorizontal: 24, paddingTop: 28, paddingBottom: 16,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 50,
-    paddingBottom: 20,
-    paddingHorizontal: SPACING.lg,
   },
-  backButton: { padding: SPACING.xs },
-  headerTitle: { fontSize: FONTS.sizes.xl, fontWeight: 'bold', color: COLORS.white },
-  content: { flex: 1, padding: SPACING.lg },
 
-  infoTopCard: {
+  /* Bandeau info */
+  infoBanner: {
     flexDirection: 'row',
-    gap: SPACING.md,
-    marginBottom: SPACING.lg,
-    backgroundColor: `${COLORS.primary}08`,
+    gap: 12,
+    width: '100%',
+    backgroundColor: '#EBF2FF',
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
-    borderColor: `${COLORS.primary}25`,
+    borderColor: '#D4E3F5',
+    marginBottom: 24,
   },
-  infoTopTitle: { fontSize: FONTS.sizes.md, fontWeight: '700', color: COLORS.primary, marginBottom: 4 },
-  infoTopText: { fontSize: FONTS.sizes.sm, color: COLORS.gray600, lineHeight: 18 },
+  infoBannerIcon: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+    alignSelf: 'flex-start',
+    marginTop: 2,
+  },
+  infoBannerTitle: {
+    fontSize: 13, fontWeight: '800', color: '#1A3A8F', marginBottom: 4,
+  },
+  infoBannerText: {
+    fontSize: 12, color: '#4A6FA8', lineHeight: 17,
+  },
 
-  card: { marginBottom: SPACING.xl },
-  label: { fontSize: FONTS.sizes.md, fontWeight: '700', color: COLORS.black, marginBottom: SPACING.xs },
-  sublabel: { fontSize: FONTS.sizes.sm, color: COLORS.gray500, marginBottom: SPACING.lg },
+  /* Instruction */
+  hint: {
+    fontSize: 14, color: '#4A6FA8', textAlign: 'center',
+    lineHeight: 20, marginBottom: 20, width: '100%',
+  },
+  hintBold: { fontWeight: '800', color: '#1A3A8F' },
 
+  /* ── Grille montants ── */
   amountsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
+    gap: 12,
+    width: '100%',
+    marginBottom: 20,
+    justifyContent: 'space-between',
   },
   amountCard: {
     width: '47%',
-    paddingVertical: SPACING.lg,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.gray100,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor: 'transparent',
+    borderColor: '#D4E3F5',
+    backgroundColor: '#F8FAFF',
     alignItems: 'center',
+    position: 'relative',
   },
   amountCardActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#1A3A8F',
+    borderColor: '#1A3A8F',
+    shadowColor: '#1A3A8F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.30,
+    shadowRadius: 10,
+    elevation: 6,
   },
-  amountLabel: { fontSize: FONTS.sizes.lg, fontWeight: '700', color: COLORS.gray700 },
-  amountLabelActive: { color: COLORS.white },
-  amountNote: { fontSize: FONTS.sizes.xs, color: COLORS.gray400, marginTop: 2 },
+  amountCheck: {
+    position: 'absolute', top: 8, right: 8,
+    width: 20, height: 20, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  amountLabel: {
+    fontSize: 20, fontWeight: '800', color: '#0A1535',
+  },
+  amountLabelActive: { color: '#FFFFFF' },
+  amountSub: {
+    fontSize: 11, fontWeight: '600', color: '#7FA5D0', marginTop: 2,
+  },
+  amountNote: {
+    fontSize: 11, color: '#A0B8D8', marginTop: 4, textAlign: 'center',
+  },
 
+  /* Récap */
   summaryBox: {
-    backgroundColor: `${COLORS.primary}08`,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
+    width: '100%',
+    backgroundColor: '#EBF2FF',
+    borderRadius: 14,
+    paddingVertical: 16, paddingHorizontal: 20,
     alignItems: 'center',
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: `${COLORS.primary}25`,
+    borderWidth: 1.5,
+    borderColor: '#D4E3F5',
+    marginBottom: 4,
   },
-  summaryLabel: { fontSize: FONTS.sizes.sm, color: COLORS.gray500 },
-  summaryValue: { fontSize: FONTS.sizes.xxl, fontWeight: 'bold', color: COLORS.primary, marginTop: 4 },
+  summaryLabel: { fontSize: 12, color: '#7FA5D0', marginBottom: 4 },
+  summaryValue: { fontSize: 28, fontWeight: '800', color: '#0A1535' },
+  summaryCurrency: { fontSize: 18, fontWeight: '600', color: '#4A6FA8' },
 
-  infoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: SPACING.md,
-    padding: SPACING.md,
-    backgroundColor: `${COLORS.success}10`,
-    borderRadius: RADIUS.lg,
-    gap: SPACING.sm,
+  /* Séparateur */
+  sep: {
+    width: '100%', height: 1,
+    backgroundColor: '#EBF2FF',
+    marginVertical: 20,
   },
-  infoText: { flex: 1, fontSize: FONTS.sizes.sm },
 
-  button: { marginBottom: SPACING.lg },
-
-  packLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    paddingVertical: SPACING.md,
-    marginBottom: SPACING.xxl,
+  /* ── Bouton payer ── */
+  submitBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: '#1A3A8F', borderRadius: 14,
+    paddingVertical: 15, paddingHorizontal: 24,
+    width: '100%',
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.30, shadowRadius: 10, elevation: 6,
+    marginBottom: 8,
   },
-  packLinkText: { fontSize: FONTS.sizes.md, color: COLORS.primary, fontWeight: '600' },
+  submitBtnDisabled: {
+    backgroundColor: '#F0F5FF',
+    shadowOpacity: 0, elevation: 0,
+  },
+  submitBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
 
-  // Loading
+  /* Retour */
+  backToLink: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    marginTop: 12, paddingVertical: 6,
+  },
+  backToLinkText: { fontSize: 13, color: '#7FA5D0', fontWeight: '500' },
+
+  /* ── Points de progression ── */
+  progressHint: {
+    flexDirection: 'row', justifyContent: 'center',
+    gap: 6, paddingVertical: 14,
+    backgroundColor: '#FFFFFF', zIndex: 2,
+  },
+  progressDot: { width: 6, height: 6, borderRadius: 3 },
+  progressDotDone:   { backgroundColor: '#1A3A8F' },
+  progressDotActive: { backgroundColor: '#2E6CB8', width: 18 },
+
+  /* ── Loading Modal ── */
   loadingOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flex: 1, backgroundColor: 'rgba(4,13,36,0.85)',
+    justifyContent: 'center', alignItems: 'center',
   },
   loadingBox: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.xxl,
-    alignItems: 'center',
-    gap: SPACING.md,
-    ...SHADOWS.large,
+    borderRadius: 24, padding: 36,
+    alignItems: 'center', gap: 14,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+    minWidth: 200,
   },
-  loadingText: { fontSize: FONTS.sizes.md, color: COLORS.gray600 },
+  loadingSpinnerRing: {
+    width: 64, height: 64, borderRadius: 32,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  loadingTitle: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
+  loadingText:  { fontSize: 13, color: 'rgba(255,255,255,0.50)' },
 
-  // WebView
-  webViewContainer: { flex: 1, backgroundColor: COLORS.white },
+  /* ── WebView Modal ── */
+  webViewContainer: { flex: 1, backgroundColor: '#FFFFFF' },
   webViewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.primary,
-    paddingTop: 50,
-    paddingBottom: 15,
-    paddingHorizontal: SPACING.lg,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingTop: 52, paddingBottom: 16, paddingHorizontal: 16,
   },
-  closeButton: { padding: SPACING.xs },
-  webViewTitle: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.white },
+  wvBackCircle: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+  },
+  webViewCardLine: {
+    height: 3, backgroundColor: '#2E6CB8',
+    shadowColor: '#4A90D9', shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.70, shadowRadius: 8, elevation: 6,
+  },
+  webViewTitle: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
   webView: { flex: 1 },
   webViewLoading: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: COLORS.white,
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
 });

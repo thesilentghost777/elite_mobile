@@ -6,6 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthNavigator, MainNavigator, CorrespondenceNavigator } from './src/navigation';
 import { useAuthStore } from './src/store/authStore';
 import { COLORS } from './src/constants/theme';
+import { configureFirebase } from './src/services/firebase'; // ← adapte le chemin si besoin
+
 
 type AppScreen = 'loading' | 'auth' | 'correspondence' | 'results' | 'main';
 
@@ -16,18 +18,19 @@ const LoadingScreen = () => (
 );
 
 export default function App() {
-  // ✅ FIX: Souscrire aux champs individuels plutôt qu'à l'objet `user` entier
-  // Zustand ne déclenche un re-render que si la valeur sélectionnée change.
-  // Si on sélectionne `user` (l'objet entier), une mutation interne ne le détecte pas.
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isLoading = useAuthStore((state) => state.isLoading);
   const checkAuth = useAuthStore((state) => state.checkAuth);
 
-  // ✅ FIX: Souscrire aux champs critiques directement pour forcer le re-render
   const correspondenceCompleted = useAuthStore((state) => state.user?.correspondence_completed ?? false);
   const profileChosen = useAuthStore((state) => state.user?.profile_chosen ?? false);
 
   const [appReady, setAppReady] = useState(false);
+
+  // ✅ All hooks must come BEFORE any early returns
+  useEffect(() => {
+    configureFirebase();
+  }, []);
 
   useEffect(() => {
     const init = async () => {
@@ -47,6 +50,7 @@ export default function App() {
 
   const screen = getScreen();
 
+  // ✅ Early return comes AFTER all hooks
   if (screen === 'loading') return <LoadingScreen />;
 
   return (

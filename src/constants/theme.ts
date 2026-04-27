@@ -1,13 +1,13 @@
 // Thème Elite 2.0 - Bleu, Blanc, Vert
 export const COLORS = {
   // Bleus (couleur principale)
-  primary: '#1E3A8A',
-  primaryLight: '#3B82F6',
-  primaryDark: '#1E40AF',
+  primary: '#142e75',
+  primaryLight: '#1A3A8F',
+  primaryDark: '#1A3A8F',
   primaryFaded: '#60A5FA',
   
   // Verts (accent)
-  secondary: '#059669',
+  secondary: '#1A3A8F',
   secondaryLight: '#10B981',
   secondaryDark: '#047857',
   secondaryFaded: '#34D399',

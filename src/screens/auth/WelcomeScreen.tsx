@@ -9,8 +9,8 @@ import {
   Dimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  ImageBackground,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS } from '../../constants/theme';
 import { Button } from '../../components';
@@ -43,8 +43,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ navigation }) => {
     },
     {
       icon: 'briefcase-outline',
-      title: 'Opportunités d\'Emploi',
-      description: 'Découvrez les offres d\'emploi et concours disponibles',
+      title: "Opportunités d'Emploi",
+      description: "Découvrez les offres d'emploi et concours disponibles",
     },
   ];
 
@@ -55,11 +55,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ navigation }) => {
   };
 
   return (
-    <LinearGradient
-      colors={[COLORS.primary, COLORS.primaryLight, COLORS.secondary]}
+    <ImageBackground
+      source={require('../../../assets/bg.png')}
       style={styles.container}
+      resizeMode="cover"
     >
-      <ScrollView 
+      {/* Overlay sombre pour lisibilité */}
+      <View style={styles.overlay} />
+
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
@@ -127,23 +131,31 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
-        {/* Powered By */}
-        <TouchableOpacity
-          style={styles.poweredBy}
-          onPress={() => Linking.openURL('https://techforgesolution237.site')}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.poweredByText}>Powered by </Text>
-          <Text style={styles.poweredByBrand}>TFS237</Text>
-        </TouchableOpacity>
+        <View style={{ height: 20 }} />
+
+        <View style={styles.footerContainer}>
+          <Text style={styles.poweredByText}>Propriété du CFPAM GROUP</Text>
+          <TouchableOpacity
+            onPress={() => Linking.openURL('https://tfs237.com')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.poweredByText}>
+              Développé par <Text style={styles.poweredByBrand}>TFS237</Text>
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
-    </LinearGradient>
+    </ImageBackground>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(10, 30, 80, 0.55)', // overlay bleu sombre pour lisibilité
   },
   scrollContent: {
     flexGrow: 1,
@@ -164,7 +176,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -192,7 +204,7 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.xl,
@@ -238,7 +250,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 4,
   },
@@ -254,12 +266,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.white,
   },
-  poweredBy: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+  footerContainer: {
     alignItems: 'center',
-    marginTop: SPACING.xl,
-    paddingVertical: SPACING.sm,
+    gap: 4,
   },
   poweredByText: {
     fontSize: FONTS.sizes.sm,
