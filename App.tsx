@@ -7,6 +7,7 @@ import { AuthNavigator, MainNavigator, CorrespondenceNavigator } from './src/nav
 import { useAuthStore } from './src/store/authStore';
 import { COLORS } from './src/constants/theme';
 import { configureFirebase } from './src/services/firebase'; // ← adapte le chemin si besoin
+import { useOTAUpdate } from "./src/hooks/useOTAUpdate";
 
 
 type AppScreen = 'loading' | 'auth' | 'correspondence' | 'results' | 'main';
@@ -27,6 +28,7 @@ export default function App() {
 
   const [appReady, setAppReady] = useState(false);
 
+  useOTAUpdate(); // Hook pour les mises à jour OTA
   // ✅ All hooks must come BEFORE any early returns
   useEffect(() => {
     configureFirebase();

@@ -1,8 +1,8 @@
 import axios, { AxiosInstance } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-//const BASE_URL = 'https://elite.supahuman.site/api';
-const BASE_URL = 'http://10.89.168.131:8000/api'; // LOCAL TESTING
+const BASE_URL = 'https://elite.supahuman.site/api';
+//const BASE_URL = 'http://10.89.168.131:8000/api'; // LOCAL TESTING
 class ApiService {
   private api: AxiosInstance;
 

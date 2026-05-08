@@ -1,237 +1,298 @@
+// screens/main/PackDetailsScreen.tsx
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Alert,
+  ActivityIndicator, Alert, StatusBar, Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { Card, AlertModal } from '../../components';
+import { AlertModal } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
 import { useWalletStore } from '../../store/walletStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-interface PackDetailsScreenProps {
-  navigation: any;
-  route: any;
-}
+const { width: W, height: H } = Dimensions.get('window');
+
+interface PackDetailsScreenProps { navigation: any; route: any; }
+
+const AFRICA_DOTS: [number, number][] = [
+  [3,0],[4,0],[5,0],[2,1],[3,1],[4,1],[5,1],[6,1],
+  [1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],
+  [1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],
+  [2,4],[3,4],[4,4],[5,4],[6,4],[7,4],
+  [2,5],[3,5],[4,5],[5,5],[6,5],
+  [3,6],[4,6],[5,6],[3,7],[4,7],[5,7],[4,8],[5,8],[4,9],
+];
+
+const PACK_PRICE_FCFA = 10000;
+
+const FEATURES = [
+  { icon: 'book-outline',            label: 'Accès à tous les cours du pack' },
+  { icon: 'infinite',                label: 'Aucune limite de temps' },
+  { icon: 'ribbon-outline',          label: 'Certificat à la fin de la formation' },
+  { icon: 'headset-outline',         label: 'Support et suivi personnalisé' },
+];
 
 export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation, route }) => {
   const { packId } = route.params;
   const { currentPack, isLoading, fetchPackDetails } = useCourseStore();
   const { purchasePackWithBalance, soldeFcfa, fetchBalance } = useWalletStore();
-
   const [purchasing, setPurchasing] = useState(false);
-
   const [alert, setAlert] = useState<{
     visible: boolean; type: 'success' | 'error'; title: string; message: string;
   }>({ visible: false, type: 'error', title: '', message: '' });
 
-  const PACK_PRICE_FCFA = 10000;
-
-  useEffect(() => {
-    fetchPackDetails(packId);
-    fetchBalance();
-  }, [packId]);
+  useEffect(() => { fetchPackDetails(packId); fetchBalance(); }, [packId]);
 
   const handlePurchase = async () => {
-    // Vérification solde côté client avant d'appeler l'API
     if (soldeFcfa < PACK_PRICE_FCFA) {
       setAlert({
-        visible: true,
-        type: 'error',
-        title: 'Solde insuffisant',
-        message: `Votre solde est de ${soldeFcfa.toLocaleString()} FCFA. Il vous faut ${PACK_PRICE_FCFA.toLocaleString()} FCFA pour acheter ce pack. Veuillez recharger votre wallet.`,
+        visible: true, type: 'error', title: 'Solde insuffisant',
+        message: `Votre solde est de ${soldeFcfa.toLocaleString()} FCFA. Il vous faut ${PACK_PRICE_FCFA.toLocaleString()} FCFA pour acheter ce pack.`,
       });
       return;
     }
-
     Alert.alert(
       'Confirmer l\'achat',
-      `Êtes-vous sûr de vouloir acheter ce pack pour ${PACK_PRICE_FCFA.toLocaleString()} FCFA ? Cette somme sera débitée de votre wallet.`,
+      `Êtes-vous sûr de vouloir acheter ce pack pour ${PACK_PRICE_FCFA.toLocaleString()} FCFA ?`,
       [
         { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Confirmer',
-          onPress: async () => {
-            setPurchasing(true);
-            try {
-              const result = await purchasePackWithBalance(packId);
-              if (result?.success) {
-                setAlert({
-                  visible: true,
-                  type: 'success',
-                  title: 'Achat réussi !',
-                  message: `Votre formation est maintenant accessible. Nouveau solde : ${result.data?.nouveau_solde?.toLocaleString() ?? ''} FCFA. Bonne formation !`,
-                });
-              } else {
-                setAlert({
-                  visible: true,
-                  type: 'error',
-                  title: 'Échec de l\'achat',
-                  message: result?.message || 'Une erreur est survenue lors de l\'achat.',
-                });
-              }
-            } catch (error: any) {
-              setAlert({
-                visible: true,
-                type: 'error',
-                title: 'Erreur',
-                message: error?.response?.data?.message || 'Impossible de finaliser l\'achat.',
-              });
-            } finally {
-              setPurchasing(false);
+        { text: 'Confirmer', onPress: async () => {
+          setPurchasing(true);
+          try {
+            const result = await purchasePackWithBalance(packId);
+            if (result?.success) {
+              setAlert({ visible: true, type: 'success', title: 'Achat réussi !',
+                message: `Votre formation est maintenant accessible. Nouveau solde : ${result.data?.nouveau_solde?.toLocaleString() ?? ''} FCFA.` });
+            } else {
+              setAlert({ visible: true, type: 'error', title: 'Échec de l\'achat',
+                message: result?.message || 'Une erreur est survenue.' });
             }
-          },
-        },
+          } catch (error: any) {
+            setAlert({ visible: true, type: 'error', title: 'Erreur',
+              message: error?.response?.data?.message || 'Impossible de finaliser l\'achat.' });
+          } finally { setPurchasing(false); }
+        }},
       ]
     );
   };
 
+  const soldeInsuffisant = soldeFcfa < PACK_PRICE_FCFA;
+
   if (isLoading || !currentPack) {
     return (
-      <View style={styles.container}>
-        <LinearGradient colors={[COLORS.primary, COLORS.primaryLight, COLORS.secondary]} style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-          </TouchableOpacity>
-        </LinearGradient>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-        </View>
-      </View>
+      <SafeAreaProvider>
+        <SafeAreaView style={s.root}>
+          <LinearGradient
+            colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
+            start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }}
+            style={s.header}
+          >
+            <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
+              <View style={s.backCircle}>
+                <Ionicons name="arrow-back" size={20} color="#fff" />
+              </View>
+            </TouchableOpacity>
+          </LinearGradient>
+          <View style={s.cardLine} />
+          <View style={[s.whiteCard, s.loadingWrap]}>
+            <ActivityIndicator size="large" color="#1A3A8F" />
+            <Text style={s.loadingText}>Chargement...</Text>
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
     );
   }
 
-  const soldeInsuffisant = soldeFcfa < PACK_PRICE_FCFA;
-
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.container}>
-        <LinearGradient colors={[COLORS.primary, COLORS.primaryLight, COLORS.secondary]} style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-          </TouchableOpacity>
-          <View style={styles.headerContent}>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{currentPack.niveau_requis}</Text>
+      <StatusBar barStyle="light-content" />
+      <SafeAreaView style={s.root}>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {/* ── HEADER ── */}
+          <LinearGradient
+            colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
+            start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }}
+            style={s.header}
+          >
+            <View style={s.diagLeft} />
+            <View style={s.diagRight} />
+            <View style={s.centerGlow} />
+            <View style={s.africaWrap} pointerEvents="none">
+              {AFRICA_DOTS.map(([col, row], i) => (
+                <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
+              ))}
             </View>
-            <Text style={styles.title}>{currentPack.nom}</Text>
-          </View>
-        </LinearGradient>
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-
-          {/* Price Card */}
-          <Card style={styles.priceCard}>
-            <View style={styles.priceHeader}>
-              <View>
-                <Text style={styles.priceLabel}>Accès illimité — Pack complet</Text>
-                <Text style={styles.priceValue}>{PACK_PRICE_FCFA.toLocaleString()} FCFA</Text>
+            <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
+              <View style={s.backCircle}>
+                <Ionicons name="arrow-back" size={20} color="#fff" />
               </View>
-              <View style={styles.unlimitedBadge}>
-                <Ionicons name="infinite" size={24} color={COLORS.secondary} />
-                <Text style={styles.unlimitedText}>∞</Text>
-              </View>
-            </View>
-
-            {/* Solde wallet affiché */}
-            <View style={[styles.walletInfo, soldeInsuffisant && styles.walletInfoWarning]}>
-              <Ionicons
-                name={soldeInsuffisant ? 'warning' : 'wallet'}
-                size={18}
-                color={soldeInsuffisant ? COLORS.warning : COLORS.primary}
-              />
-              <Text style={[styles.walletInfoText, soldeInsuffisant && styles.walletInfoTextWarning]}>
-                Votre solde : {soldeFcfa.toLocaleString()} FCFA
-                {soldeInsuffisant ? '  (insuffisant)' : ''}
-              </Text>
-            </View>
-
-            <View style={styles.paymentInfo}>
-              <Ionicons name="shield-checkmark" size={18} color={COLORS.success} />
-              <Text style={styles.paymentInfoText}>Débité directement sur votre wallet Elite</Text>
-            </View>
-          </Card>
-
-          {/* Recharge CTA si solde insuffisant */}
-          {soldeInsuffisant && (
-            <TouchableOpacity
-              style={styles.rechargeCard}
-              onPress={() => navigation.navigate('Wallet')}
-            >
-              <Ionicons name="add-circle" size={22} color={COLORS.white} />
-              <Text style={styles.rechargeText}>Recharger mon wallet</Text>
-              <Ionicons name="arrow-forward" size={18} color={COLORS.white} />
             </TouchableOpacity>
-          )}
 
-          {/* Description */}
-          {currentPack.description && (
-            <Card style={styles.section}>
-              <Text style={styles.sectionTitle}>Description</Text>
-              <Text style={styles.description}>{currentPack.description}</Text>
-            </Card>
-          )}
-
-          {/* Features */}
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Ce que vous obtenez</Text>
-            {[
-              'Accès à tous les cours du pack',
-              'Aucune limite de temps',
-              'Certificat à la fin de la formation',
-              'Support et suivi personnalisé',
-            ].map((f, i) => (
-              <View key={i} style={styles.featureItem}>
-                <Ionicons name="checkmark-circle" size={24} color={COLORS.success} />
-                <Text style={styles.featureText}>{f}</Text>
+            <View style={s.headerBody}>
+              <View style={s.levelBadge}>
+                <Text style={s.levelBadgeText}>{currentPack.niveau_requis}</Text>
               </View>
-            ))}
-          </Card>
-
-          {/* Stats */}
-          <View style={styles.statsContainer}>
-            <View style={styles.statItem}>
-              <Ionicons name="book" size={24} color={COLORS.primary} />
-              <Text style={styles.statValue}>{(currentPack as any).total_modules || 0}</Text>
-              <Text style={styles.statLabel}>Modules</Text>
+              <Text style={s.headerTitle}>{currentPack.nom}</Text>
+              <Text style={s.headerSub}>Formation professionnelle Elite 2.0</Text>
             </View>
-            <View style={styles.statItem}>
-              <Ionicons name="document-text" size={24} color={COLORS.secondary} />
-              <Text style={styles.statValue}>{(currentPack as any).total_chapters || 0}</Text>
-              <Text style={styles.statLabel}>Chapitres</Text>
-            </View>
-          </View>
 
-          {/* Purchase Button */}
-          <View style={styles.actionContainer}>
-            <TouchableOpacity
-              style={[
-                styles.purchaseButton,
-                (purchasing || soldeInsuffisant) && { opacity: 0.6 },
-              ]}
-              onPress={handlePurchase}
-              disabled={purchasing || soldeInsuffisant}
-            >
-              <LinearGradient
-                colors={soldeInsuffisant ? [COLORS.gray300, COLORS.gray400] : [COLORS.primary, COLORS.primaryLight]}
-                style={styles.purchaseButtonGradient}
+            {/* Prix badge */}
+            <View style={s.priceBadge}>
+              <Ionicons name="pricetag" size={14} color="#F5A623" />
+              <Text style={s.priceBadgeText}>{PACK_PRICE_FCFA.toLocaleString()} FCFA</Text>
+            </View>
+          </LinearGradient>
+
+          {/* ── Liseré ── */}
+          <View style={s.cardLine} />
+
+          {/* ── CARTE BLANCHE ── */}
+          <View style={s.whiteCard}>
+
+            {/* Solde wallet */}
+            <View style={s.section}>
+              <View style={[s.walletBox, soldeInsuffisant && s.walletBoxWarn]}>
+                <Ionicons
+                  name={soldeInsuffisant ? 'warning' : 'wallet'}
+                  size={20}
+                  color={soldeInsuffisant ? '#f59e0b' : '#1A3A8F'}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.walletLabel}>Votre solde actuel</Text>
+                  <Text style={[s.walletValue, soldeInsuffisant && { color: '#f59e0b' }]}>
+                    {soldeFcfa.toLocaleString()} FCFA
+                    {soldeInsuffisant ? '  — insuffisant' : ''}
+                  </Text>
+                </View>
+                {!soldeInsuffisant && (
+                  <View style={s.walletOkDot}>
+                    <Ionicons name="checkmark" size={14} color="#fff" />
+                  </View>
+                )}
+              </View>
+
+              {/* Recharge CTA */}
+              {soldeInsuffisant && (
+                <TouchableOpacity style={s.rechargeBtn} onPress={() => navigation.navigate('Wallet')} activeOpacity={0.8}>
+                  <LinearGradient colors={['#FF6B35', '#F7931E']} style={s.rechargeBtnGrad}>
+                    <Ionicons name="add-circle-outline" size={18} color="#fff" />
+                    <Text style={s.rechargeBtnText}>Recharger mon wallet</Text>
+                    <Ionicons name="arrow-forward" size={16} color="#fff" />
+                  </LinearGradient>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={s.sep} />
+
+            {/* Stats */}
+            <View style={s.section}>
+              <View style={s.statsRow}>
+                <View style={s.statBox}>
+                  <View style={[s.statIconBox, { backgroundColor: 'rgba(26,58,143,0.10)' }]}>
+                    <Ionicons name="book" size={20} color="#1A3A8F" />
+                  </View>
+                  <Text style={s.statValue}>{(currentPack as any).total_modules || 0}</Text>
+                  <Text style={s.statLabel}>Modules</Text>
+                </View>
+                <View style={s.statDivider} />
+                <View style={s.statBox}>
+                  <View style={[s.statIconBox, { backgroundColor: 'rgba(245,166,35,0.12)' }]}>
+                    <Ionicons name="document-text" size={20} color="#F5A623" />
+                  </View>
+                  <Text style={s.statValue}>{(currentPack as any).total_chapters || 0}</Text>
+                  <Text style={s.statLabel}>Chapitres</Text>
+                </View>
+                <View style={s.statDivider} />
+                <View style={s.statBox}>
+                  <View style={[s.statIconBox, { backgroundColor: 'rgba(74,222,128,0.12)' }]}>
+                    <Ionicons name="infinite" size={20} color="#4ade80" />
+                  </View>
+                  <Text style={s.statValue}>∞</Text>
+                  <Text style={s.statLabel}>Accès</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={s.sep} />
+
+            {/* Description */}
+            {currentPack.description && (
+              <>
+                <View style={s.section}>
+                  <View style={s.sectionHeader}>
+                    <View style={s.sectionIconBox}>
+                      <Ionicons name="information-circle" size={16} color="#1A3A8F" />
+                    </View>
+                    <Text style={s.sectionTitle}>Description</Text>
+                  </View>
+                  <Text style={s.descText}>{currentPack.description}</Text>
+                </View>
+                <View style={s.sep} />
+              </>
+            )}
+
+            {/* Ce que vous obtenez */}
+            <View style={s.section}>
+              <View style={s.sectionHeader}>
+                <View style={[s.sectionIconBox, { backgroundColor: 'rgba(74,222,128,0.12)' }]}>
+                  <Ionicons name="gift" size={16} color="#4ade80" />
+                </View>
+                <Text style={s.sectionTitle}>Ce que vous obtenez</Text>
+              </View>
+              {FEATURES.map((f, i) => (
+                <View key={i} style={s.featureRow}>
+                  <View style={s.featureCheck}>
+                    <Ionicons name="checkmark" size={14} color="#fff" />
+                  </View>
+                  <View style={s.featureIconBox}>
+                    <Ionicons name={f.icon as any} size={18} color="#1A3A8F" />
+                  </View>
+                  <Text style={s.featureText}>{f.label}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={s.sep} />
+
+            {/* CTA Achat */}
+            <View style={s.buySection}>
+              <View style={s.buyPriceRow}>
+                <Text style={s.buyPriceLabel}>Prix total</Text>
+                <Text style={s.buyPriceValue}>{PACK_PRICE_FCFA.toLocaleString()} FCFA</Text>
+              </View>
+              <View style={s.buySecureRow}>
+                <Ionicons name="shield-checkmark" size={15} color="#4ade80" />
+                <Text style={s.buySecureText}>Débité directement sur votre wallet Elite</Text>
+              </View>
+              <TouchableOpacity
+                style={[s.buyBtn, (purchasing || soldeInsuffisant) && s.buyBtnDisabled]}
+                onPress={handlePurchase}
+                disabled={purchasing || soldeInsuffisant}
+                activeOpacity={0.85}
               >
-                {purchasing
-                  ? <ActivityIndicator color={COLORS.white} />
-                  : <>
-                      <Ionicons name="wallet" size={22} color={COLORS.white} />
-                      <Text style={styles.purchaseButtonText}>
-                        {soldeInsuffisant ? 'Solde insuffisant' : `Acheter pour ${PACK_PRICE_FCFA.toLocaleString()} FCFA`}
-                      </Text>
-                    </>
-                }
-              </LinearGradient>
-            </TouchableOpacity>
-            <Text style={styles.paymentNote}>Débité sur votre wallet Elite</Text>
-          </View>
+                <LinearGradient
+                  colors={soldeInsuffisant ? ['#d1d5db', '#9ca3af'] : ['#1A3A8F', '#2E6CB8']}
+                  style={s.buyBtnGrad}
+                >
+                  {purchasing
+                    ? <ActivityIndicator color="#fff" />
+                    : <>
+                        <Ionicons name="wallet" size={20} color="#fff" />
+                        <Text style={s.buyBtnText}>
+                          {soldeInsuffisant ? 'Solde insuffisant' : `Acheter — ${PACK_PRICE_FCFA.toLocaleString()} FCFA`}
+                        </Text>
+                      </>
+                  }
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
 
+            <View style={{ height: 40 }} />
+          </View>
         </ScrollView>
 
         <AlertModal
@@ -241,9 +302,7 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
           message={alert.message}
           onClose={() => {
             setAlert({ ...alert, visible: false });
-            if (alert.type === 'success') {
-              navigation.navigate('MainTabs', { screen: 'MyPacks' });
-            }
+            if (alert.type === 'success') navigation.navigate('MainTabs', { screen: 'MyPacks' });
           }}
         />
       </SafeAreaView>
@@ -251,78 +310,147 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#040D24' },
+
   header: {
-    paddingTop: 50, paddingBottom: SPACING.xxl,
-    paddingHorizontal: SPACING.lg,
-    borderBottomLeftRadius: RADIUS.xxl, borderBottomRightRadius: RADIUS.xxl,
+    paddingTop: 52, paddingBottom: 24, paddingHorizontal: 22,
+    position: 'relative', overflow: 'hidden',
   },
-  backButton: { marginBottom: SPACING.lg },
-  headerContent: { alignItems: 'center' },
-  badge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.full, marginBottom: SPACING.sm,
+  diagLeft: {
+    position: 'absolute', top: 0, left: -80, width: W * 0.55, height: H * 0.38,
+    backgroundColor: 'rgba(46,108,184,0.12)', transform: [{ skewX: '18deg' }], zIndex: 0,
   },
-  badgeText: { fontSize: FONTS.sizes.sm, fontWeight: 'bold', color: COLORS.white },
-  title: { fontSize: FONTS.sizes.xxl, fontWeight: 'bold', color: COLORS.white, textAlign: 'center' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  content: { flex: 1, padding: SPACING.lg, marginTop: -SPACING.xl },
-  priceCard: { marginBottom: SPACING.lg },
-  priceHeader: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: SPACING.md,
+  diagRight: {
+    position: 'absolute', top: 0, right: -80, width: W * 0.55, height: H * 0.38,
+    backgroundColor: 'rgba(46,108,184,0.12)', transform: [{ skewX: '-18deg' }], zIndex: 0,
   },
-  priceLabel: { fontSize: FONTS.sizes.sm, color: COLORS.gray500, marginBottom: SPACING.xs },
-  priceValue: { fontSize: FONTS.sizes.xxl, fontWeight: 'bold', color: COLORS.primary },
-  unlimitedBadge: {
-    alignItems: 'center', backgroundColor: COLORS.secondaryLight,
-    padding: SPACING.sm, borderRadius: RADIUS.lg,
+  centerGlow: {
+    position: 'absolute', top: H * 0.02, left: W / 2 - 100,
+    width: 200, height: 200, borderRadius: 100,
+    backgroundColor: 'rgba(74,144,217,0.07)', zIndex: 0,
   },
-  unlimitedText: { fontSize: FONTS.sizes.xs, fontWeight: 'bold', color: COLORS.secondary, marginTop: -SPACING.xs },
-  walletInfo: {
-    flexDirection: 'row', alignItems: 'center', gap: SPACING.sm,
-    backgroundColor: COLORS.primaryLight + '18',
-    borderRadius: RADIUS.md, padding: SPACING.sm,
-    marginBottom: SPACING.sm,
+  africaWrap: {
+    position: 'absolute', bottom: 10, right: 20,
+    width: 100, height: 100, opacity: 0.07, zIndex: 0,
   },
-  walletInfoWarning: {
-    backgroundColor: COLORS.warning + '18',
+  africaDot: {
+    position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: '#fff',
   },
-  walletInfoText: { fontSize: FONTS.sizes.sm, color: COLORS.primary, fontWeight: '600' },
-  walletInfoTextWarning: { color: COLORS.warning },
-  paymentInfo: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingTop: SPACING.md, borderTopWidth: 1,
-    borderTopColor: COLORS.gray100, gap: SPACING.sm,
+  backBtn: { zIndex: 1, marginBottom: 16 },
+  backCircle: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center', justifyContent: 'center',
   },
-  paymentInfoText: { fontSize: FONTS.sizes.sm, color: COLORS.success, fontWeight: '500' },
-  rechargeCard: {
+  headerBody: { alignItems: 'center', zIndex: 1, marginBottom: 14 },
+  levelBadge: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.20)',
+    paddingHorizontal: 14, paddingVertical: 5, borderRadius: 20, marginBottom: 10,
+  },
+  levelBadgeText: { fontSize: 12, fontWeight: '700', color: 'rgba(255,255,255,0.80)' },
+  headerTitle: {
+    fontSize: 22, fontWeight: '800', color: '#fff', letterSpacing: 0.3,
+    textAlign: 'center', marginBottom: 6,
+  },
+  headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.45)' },
+  priceBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: 'rgba(245,166,35,0.15)',
+    borderWidth: 1, borderColor: 'rgba(245,166,35,0.30)',
+    borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6,
+    alignSelf: 'center', zIndex: 1,
+  },
+  priceBadgeText: { fontSize: 14, fontWeight: '800', color: '#F5A623' },
+
+  cardLine: { height: 3, backgroundColor: '#2E6CB8' },
+  whiteCard: { flex: 1, backgroundColor: '#fff', paddingTop: 8 },
+  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
+  loadingText: { fontSize: 14, color: '#7FA5D0', marginTop: 12 },
+
+  section: { paddingHorizontal: 16, paddingVertical: 12 },
+  sep: { height: 1, backgroundColor: '#EBF2FF', marginHorizontal: 16, marginVertical: 4 },
+
+  walletBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#F8FAFF', borderRadius: 14,
+    borderWidth: 2, borderColor: '#D4E3F5',
+    padding: 14, marginBottom: 10,
+  },
+  walletBoxWarn: { borderColor: 'rgba(245,158,11,0.35)', backgroundColor: 'rgba(245,158,11,0.06)' },
+  walletLabel: { fontSize: 11, color: '#7FA5D0', fontWeight: '600', marginBottom: 2 },
+  walletValue: { fontSize: 16, fontWeight: '800', color: '#1A3A8F' },
+  walletOkDot: {
+    width: 28, height: 28, borderRadius: 14,
+    backgroundColor: '#4ade80', alignItems: 'center', justifyContent: 'center',
+  },
+  rechargeBtn: { borderRadius: 12, overflow: 'hidden' },
+  rechargeBtnGrad: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: SPACING.sm, backgroundColor: COLORS.secondary,
-    borderRadius: RADIUS.lg, padding: SPACING.md, marginBottom: SPACING.lg,
+    gap: 8, paddingVertical: 13,
   },
-  rechargeText: { flex: 1, fontSize: FONTS.sizes.md, fontWeight: '700', color: COLORS.white, textAlign: 'center' },
-  section: { marginBottom: SPACING.lg },
-  sectionTitle: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.black, marginBottom: SPACING.md },
-  description: { fontSize: FONTS.sizes.md, color: COLORS.gray600, lineHeight: 22 },
-  featureItem: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
-  featureText: { flex: 1, fontSize: FONTS.sizes.md, color: COLORS.gray700, fontWeight: '500' },
-  statsContainer: { flexDirection: 'row', gap: SPACING.md, marginBottom: SPACING.xl },
-  statItem: {
-    flex: 1, backgroundColor: COLORS.white,
-    borderRadius: RADIUS.xl, padding: SPACING.lg,
-    alignItems: 'center', ...SHADOWS.small,
+  rechargeBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+
+  statsRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFF', borderRadius: 16,
+    borderWidth: 1, borderColor: '#D4E3F5', overflow: 'hidden',
   },
-  statValue: { fontSize: FONTS.sizes.xxl, fontWeight: 'bold', color: COLORS.black, marginTop: SPACING.sm },
-  statLabel: { fontSize: FONTS.sizes.sm, color: COLORS.gray500 },
-  actionContainer: { marginBottom: SPACING.xxl, alignItems: 'center' },
-  purchaseButton: { width: '100%', borderRadius: RADIUS.lg, overflow: 'hidden', marginBottom: SPACING.sm },
-  purchaseButtonGradient: {
+  statBox: { flex: 1, alignItems: 'center', paddingVertical: 16 },
+  statDivider: { width: 1, backgroundColor: '#D4E3F5', marginVertical: 12 },
+  statIconBox: {
+    width: 36, height: 36, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 6,
+  },
+  statValue: { fontSize: 18, fontWeight: '800', color: '#0A1535', marginBottom: 2 },
+  statLabel: { fontSize: 11, color: '#7FA5D0', fontWeight: '600' },
+
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  sectionIconBox: {
+    width: 30, height: 30, borderRadius: 9,
+    backgroundColor: 'rgba(26,58,143,0.10)',
+    alignItems: 'center', justifyContent: 'center', marginRight: 10,
+  },
+  sectionTitle: { flex: 1, fontSize: 15, fontWeight: '800', color: '#0A1535' },
+
+  descText: { fontSize: 14, color: '#4A6FA8', lineHeight: 22 },
+
+  featureRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12,
+  },
+  featureCheck: {
+    width: 22, height: 22, borderRadius: 11,
+    backgroundColor: '#1A3A8F', alignItems: 'center', justifyContent: 'center',
+  },
+  featureIconBox: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: 'rgba(26,58,143,0.08)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  featureText: { flex: 1, fontSize: 14, color: '#1a1a1a', fontWeight: '500' },
+
+  buySection: { paddingHorizontal: 16, paddingVertical: 16 },
+  buyPriceRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    marginBottom: 8,
+  },
+  buyPriceLabel: { fontSize: 13, color: '#7FA5D0', fontWeight: '600' },
+  buyPriceValue: { fontSize: 22, fontWeight: '800', color: '#1A3A8F' },
+  buySecureRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16,
+  },
+  buySecureText: { fontSize: 13, color: '#4ade80', fontWeight: '600' },
+  buyBtn: {
+    borderRadius: 14, overflow: 'hidden',
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28, shadowRadius: 10, elevation: 6,
+  },
+  buyBtnDisabled: { opacity: 0.60, shadowOpacity: 0, elevation: 0 },
+  buyBtnGrad: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: SPACING.lg, gap: SPACING.sm,
+    gap: 10, paddingVertical: 16,
   },
-  purchaseButtonText: { fontSize: FONTS.sizes.lg, fontWeight: 'bold', color: COLORS.white },
-  paymentNote: { fontSize: FONTS.sizes.sm, color: COLORS.gray400 },
+  buyBtnText: { fontSize: 16, fontWeight: '800', color: '#fff' },
 });

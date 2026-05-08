@@ -211,7 +211,7 @@ export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
               <View style={{ flex: 1 }}>
                 <Text style={s.infoBannerTitle}>À quoi sert le dépôt ?</Text>
                 <Text style={s.infoBannerText}>
-                  Le dépôt sert  à l'activation (1 000 FCFA),à l'achat d'un pack de formation ou pour le transfert a un proche
+                  Le dépôt sert à l'activation (1 000 FCFA), à l'achat d'un pack de formation ou pour le transfert à un proche
                 </Text>
               </View>
             </View>
@@ -258,6 +258,27 @@ export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
                 );
               })}
             </View>
+
+            {/* ── RACCOURCI CODE CAISSE ── */}
+            <TouchableOpacity
+              style={s.cashCodeBanner}
+              onPress={() => navigation.navigate('CashCode')}
+              activeOpacity={0.80}
+            >
+              <View style={s.cashCodeIconWrap}>
+                <LinearGradient
+                  colors={['#1A3A8F', '#2E6CB8']}
+                  style={s.cashCodeIconGradient}
+                >
+                  <Ionicons name="ticket-outline" size={20} color="#FFFFFF" />
+                </LinearGradient>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.cashCodeTitle}>Vous avez un code caisse ?</Text>
+                <Text style={s.cashCodeSub}>Rechargez instantanément sans Mobile Money</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#2E6CB8" />
+            </TouchableOpacity>
 
             {/* Récap montant */}
             {selectedAmount && (
@@ -500,7 +521,7 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
     width: '100%',
-    marginBottom: 20,
+    marginBottom: 16,
     justifyContent: 'space-between',
   },
   amountCard: {
@@ -538,6 +559,42 @@ const s = StyleSheet.create({
   },
   amountNote: {
     fontSize: 11, color: '#A0B8D8', marginTop: 4, textAlign: 'center',
+  },
+
+  /* ── Raccourci Code Caisse ── */
+  cashCodeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+    backgroundColor: '#F0F5FF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#D4E3F5',
+    marginBottom: 16,
+  },
+  cashCodeIconWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  cashCodeIconGradient: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  cashCodeTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#1A3A8F',
+    marginBottom: 2,
+  },
+  cashCodeSub: {
+    fontSize: 11,
+    color: '#4A6FA8',
+    lineHeight: 15,
   },
 
   /* Récap */

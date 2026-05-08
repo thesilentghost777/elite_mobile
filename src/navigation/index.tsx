@@ -41,6 +41,7 @@ import { TransactionsScreen } from '../screens/wallet/TransactionsScreen';
 
 // ── Other Screens ──────────────────────────────────────────────
 import { LibraryScreen }  from '../screens/library/LibraryScreen';
+import { CommunauterScreen } from '../screens/library/CommunauterScreen';
 import { ReferralScreen } from '../screens/referral/ReferralScreen';
 import { FAQScreen }      from '../screens/other/FAQScreen';
 import { JobsScreen }     from '../screens/other/JobsScreen';
@@ -165,6 +166,16 @@ const TabNavigator = ({ navigation }: { navigation: any }) => {
             tabBarLabel: 'Biblio',
             tabBarIcon: ({ focused, color }) => (
               <Ionicons name={focused ? 'library' : 'library-outline'} size={20} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Communauter"
+          component={CommunauterScreen}
+          options={{
+            tabBarLabel: 'Communauté',
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons name={focused ? 'people' : 'people-outline'} size={20} color={color} />
             ),
           }}
         />
