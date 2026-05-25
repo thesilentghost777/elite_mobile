@@ -149,8 +149,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
   const communityItems = [
     { label: 'Emplois\n& Concours', icon: 'briefcase',    color: '#1A3A8F', screen: 'Jobs' },
     { label: 'Financement',         icon: 'cash-outline',  color: '#F5A623', screen: 'Contests' },
-    { label: 'FAQ',                 icon: 'help-circle',   color: '#2E6CB8', screen: 'FAQ' },
-    { label: 'Forum\n& Chat',       icon: 'chatbubbles',   color: '#4A90D9', screen: 'Library' },
+    { label: 'Forum\n& Chat',       icon: 'chatbubbles',   color: '#4A90D9', screen: 'Communauter' },
   ];
 
   return (
@@ -221,12 +220,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
                 <Text style={s.quoteAuthor}>— {currentQuote.author}</Text>
               </View>
             </View>
-
-            {/* Points badge */}
-            <View style={s.pointsBadge}>
-              <Ionicons name="wallet-outline" size={13} color="#F5A623" />
-              <Text style={s.pointsText}>{soldeFcfa?.toLocaleString('fr-FR') || 0} FCFA</Text>
-            </View>
           </LinearGradient>
 
           {/* ── Liseré bleu vif ── */}
@@ -237,33 +230,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
           ══════════════════════════════════════════════ */}
           <View style={s.whiteCard}>
 
-            {/* Trial Banner */}
-            {!accountActivated && (
-              <View style={s.trialWrap}>
-                <TrialBanner onActivatePress={handleOpenActivate} />
-              </View>
-            )}
-
+          
             {/* ── SECTION : Actions rapides Wallet ─────── */}
-            <View style={s.walletRow}>
-              <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Deposit')} activeOpacity={0.8}>
-                <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.walletBtnGrad}>
-                  <Ionicons name="add-circle-outline" size={22} color="#fff" />
-                  <Text style={s.walletBtnText}>Dépôt</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-              <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Packs')} activeOpacity={0.8}>
+         
+            {/* ── SECTION : Actions rapides Wallet ─────── */}
+          <View style={s.walletRow}>
+           <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Packs')} activeOpacity={0.8}>
                 <LinearGradient colors={['#0D2060', '#1A3A8F']} style={s.walletBtnGrad}>
                   <Ionicons name="school-outline" size={22} color="#fff" />
                   <Text style={s.walletBtnText}>Formations</Text>
                 </LinearGradient>
               </TouchableOpacity>
-              <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Referral')} activeOpacity={0.8}>
-                <LinearGradient colors={['#2E6CB8', '#4A90D9']} style={s.walletBtnGrad}>
-                  <Ionicons name="people-outline" size={22} color="#fff" />
-                  <Text style={s.walletBtnText}>Parrainage</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+             
             </View>
 
             {/* ── SECTION : Stats ───────────────────────── */}
@@ -276,107 +254,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
                 <Text style={s.statLabel}>Formations</Text>
               </TouchableOpacity>
 
-              <View style={s.statDivider} />
+          
 
-              <TouchableOpacity style={s.statBox} onPress={() => navigation.navigate('Referral')} activeOpacity={0.8}>
-                <View style={[s.statIconBox, { backgroundColor: 'rgba(245,166,35,0.12)' }]}>
-                  <Ionicons name="people" size={20} color="#F5A623" />
-                </View>
-                <Text style={s.statValue}>{directFilleuls ?? 0}</Text>
-                <Text style={s.statLabel}>Filleuls</Text>
-              </TouchableOpacity>
+          
 
-              <View style={s.statDivider} />
-
-              <TouchableOpacity style={s.statBox} onPress={() => navigation.navigate('Wallet')} activeOpacity={0.8}>
-                <View style={[s.statIconBox, { backgroundColor: 'rgba(46,108,184,0.10)' }]}>
-                  <Ionicons name="wallet" size={20} color="#2E6CB8" />
-                </View>
-                <Text style={[s.statValue, { fontSize: 14 }]}>{soldeFcfa?.toLocaleString('fr-FR') || 0}</Text>
-                <Text style={s.statLabel}>FCFA</Text>
-              </TouchableOpacity>
             </View>
 
             <View style={s.sep} />
 
-            {/* ── SECTION : Progression formations ─────── */}
-            <View style={s.section}>
-              <View style={s.sectionHeader}>
-                <View style={s.sectionIconBox}>
-                  <Ionicons name="school" size={16} color="#1A3A8F" />
-                </View>
-                <Text style={s.sectionTitle}>Mes formations</Text>
-                <TouchableOpacity onPress={() => navigation.navigate('MyPacks')}>
-                  <Text style={s.seeAll}>Voir tout</Text>
-                </TouchableOpacity>
-              </View>
-
-              {formations.length > 0 ? (
-                formations.map((f) => (
-                  <View key={f.pack_id} style={s.formationRow}>
-                    <View style={s.formationMeta}>
-                      <Text style={s.formationName} numberOfLines={1}>{f.pack_nom}</Text>
-                      <Text style={s.formationPercent}>{f.progression}%</Text>
-                    </View>
-                    <View style={s.progressBg}>
-                      <LinearGradient
-                        colors={['#1A3A8F', '#4A90D9']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={[s.progressFill, { width: `${f.progression}%` }]}
-                      />
-                    </View>
-                  </View>
-                ))
-              ) : (
-                <TouchableOpacity style={s.emptyFormationBtn} onPress={() => navigation.navigate('Packs')} activeOpacity={0.8}>
-                  <Ionicons name="add-circle-outline" size={20} color="#1A3A8F" />
-                  <Text style={s.emptyFormationText}>Acheter ma première formation</Text>
-                  <Ionicons name="arrow-forward" size={16} color="#1A3A8F" />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            <View style={s.sep} />
-
-            {/* ── SECTION : Parrainage ──────────────────── */}
-            <View style={s.section}>
-              <View style={s.sectionHeader}>
-                <View style={[s.sectionIconBox, { backgroundColor: 'rgba(245,166,35,0.12)' }]}>
-                  <Ionicons name="share-social" size={16} color="#F5A623" />
-                </View>
-                <Text style={s.sectionTitle}>Mon parrainage</Text>
-              </View>
-
-              <Text style={s.referralEarn}>Gagnez jusqu'à 3 000 000 FCFA</Text>
-
-              {/* Code */}
-              <View style={s.codeBox}>
-                <Text style={s.codeValue}>{myCode || user?.referral_code}</Text>
-                <TouchableOpacity onPress={handleCopyReferralLink} style={s.copyBtn} activeOpacity={0.7}>
-                  <Ionicons name="copy-outline" size={18} color="#1A3A8F" />
-                </TouchableOpacity>
-              </View>
-
-              <Text style={s.referralHint} numberOfLines={2}>
-                {shareMessage || `Inscrit toi à Elite 2.0 et bénéficie jusqu'à 3 Millions de subvention à la fin de ta formation`}
-              </Text>
-
-              <View style={s.referralActions}>
-                <TouchableOpacity style={s.shareBtn} onPress={handleShareReferralCode} activeOpacity={0.8}>
-                  <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.shareBtnGrad}>
-                    <Ionicons name="share-outline" size={16} color="#fff" />
-                    <Text style={s.shareBtnText}>Partager</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity style={s.manageBtn} onPress={() => navigation.navigate('Referral')} activeOpacity={0.8}>
-                  <Text style={s.manageBtnText}>Gérer</Text>
-                  <Ionicons name="arrow-forward" size={15} color="#1A3A8F" />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={s.sep} />
+         
 
             {/* ── SECTION : Bourse ──────────────────────── */}
             <View style={s.section}>
@@ -428,51 +314,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
 
             <View style={s.sep} />
 
-            {/* ── SECTION : Mes packs en cours ─────────── */}
-            {myPacks.length > 0 && (
-              <View style={s.section}>
-                <View style={s.sectionHeader}>
-                  <View style={s.sectionIconBox}>
-                    <Ionicons name="play-circle" size={16} color="#1A3A8F" />
-                  </View>
-                  <Text style={s.sectionTitle}>Mes formations en cours</Text>
-                  <TouchableOpacity onPress={() => navigation.navigate('MyPacks')}>
-                    <Text style={s.seeAll}>Voir tout</Text>
-                  </TouchableOpacity>
-                </View>
-                {myPacks.slice(0, 2).map((userPack) =>
-                  userPack.pack ? (
-                    <PackCard
-                      key={userPack.id}
-                      pack={userPack.pack}
-                      isPurchased
-                      progression={userPack.progression}
-                      onPress={() => navigation.navigate('PackModules', { packId: userPack.pack?.id })}
-                    />
-                  ) : null
-                )}
-              </View>
-            )}
-
-            {/* ── SECTION : Formations recommandées ─────── */}
-            {recommendedPacks.length > 0 && (
-              <View style={s.section}>
-                <View style={s.sectionHeader}>
-                  <View style={[s.sectionIconBox, { backgroundColor: 'rgba(245,166,35,0.12)' }]}>
-                    <Ionicons name="star" size={16} color="#F5A623" />
-                  </View>
-                  <Text style={s.sectionTitle}>Formations recommandées</Text>
-                  <TouchableOpacity onPress={() => navigation.navigate('Packs')}>
-                    <Text style={s.seeAll}>Voir tout</Text>
-                  </TouchableOpacity>
-                </View>
-                {recommendedPacks.slice(0, 2).map((pack) => (
-                  <PackCard key={pack.id} pack={pack} onPress={() => navigation.navigate('PackDetails', { packId: pack.id })} />
-                ))}
-              </View>
-            )}
-
-            <View style={s.sep} />
+           
 
             {/* ── SECTION : Hub Communautaire ───────────── */}
             <View style={s.section}>

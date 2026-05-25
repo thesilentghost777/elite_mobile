@@ -61,6 +61,10 @@ async resendEmailOtp(email: string) {
   return this.api.post('/auth/resend-email-otp', { email });
 }
 
+async deleteAccount() {
+  return this.api.delete('/auth/delete-account');
+}
+
 async completeSocialProfile(data: {
   nom: string;
   prenom: string;

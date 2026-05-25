@@ -372,35 +372,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* ── SÉPARATEUR ── */}
-          <View style={s.divider}>
-            <View style={s.dividerLine} />
-            <Text style={s.dividerLabel}>ou continuer avec</Text>
-            <View style={s.dividerLine} />
-          </View>
-
-          {/* ── SOCIAL ── */}
-          <View style={s.socialRow}>
-            <TouchableOpacity
-              style={s.socialBtn}
-              onPress={handleGoogle}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              <Text style={s.googleG}>G</Text>
-              <Text style={s.socialBtnText}>Google</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.socialBtn}
-              onPress={handleApple}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="logo-apple" size={17} color="#EDF3FF" />
-              <Text style={s.socialBtnText}>Apple</Text>
-            </TouchableOpacity>
-          </View>
-
           {/* ── INSCRIPTION ── */}
           <TouchableOpacity
             style={s.registerRow}

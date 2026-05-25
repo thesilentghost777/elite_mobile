@@ -212,22 +212,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       ) : null}
 
-      {/* Social */}
-      <View style={s.divider}>
-        <View style={s.dividerLine} />
-        <Text style={s.dividerLabel}>ou continuer avec</Text>
-        <View style={s.dividerLine} />
-      </View>
-      <View style={s.socialRow}>
-        <TouchableOpacity style={s.socialBtn} onPress={handleGoogle} disabled={loading} activeOpacity={0.8}>
-          <Text style={s.googleG}>G</Text>
-          <Text style={s.socialBtnText}>Google</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.socialBtn} onPress={handleApple} disabled={loading} activeOpacity={0.8}>
-          <Ionicons name="logo-apple" size={16} color="#0A1535" />
-          <Text style={s.socialBtnText}>Apple</Text>
-        </TouchableOpacity>
-      </View>
+     
     </>
   );
 

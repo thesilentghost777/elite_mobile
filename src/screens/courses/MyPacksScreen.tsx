@@ -74,9 +74,7 @@ export const MyPacksScreen: React.FC<MyPacksScreenProps> = ({ navigation }) => {
                 <Ionicons name="school" size={28} color="#4A90D9" />
               </View>
               <Text style={s.headerTitle}>Mes Formations</Text>
-              <Text style={s.headerSub}>
-                {myPacks.length} formation{myPacks.length > 1 ? 's' : ''} achetée{myPacks.length > 1 ? 's' : ''}
-              </Text>
+              
             </View>
 
             {/* Résumé pills */}
@@ -198,7 +196,6 @@ export const MyPacksScreen: React.FC<MyPacksScreenProps> = ({ navigation }) => {
                   <Ionicons name="school-outline" size={44} color="#4A90D9" />
                 </View>
                 <Text style={s.emptyTitle}>Aucune formation</Text>
-                <Text style={s.emptyText}>Vous n'avez pas encore acheté de formation.</Text>
                 <TouchableOpacity style={s.exploreBtn} onPress={() => navigation.navigate('Packs')} activeOpacity={0.8}>
                   <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.exploreBtnGrad}>
                     <Ionicons name="search" size={18} color="#fff" />

@@ -293,26 +293,7 @@ export const DepositScreen: React.FC<DepositScreenProps> = ({ navigation }) => {
             {/* Séparateur */}
             <View style={s.sep} />
 
-            {/* Bouton payer */}
-            <TouchableOpacity
-              style={[s.submitBtn, !isButtonActive && s.submitBtnDisabled]}
-              onPress={handleInitiateDeposit}
-              disabled={!isButtonActive}
-              activeOpacity={0.8}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <>
-                  <Ionicons name="lock-closed-outline" size={18} color="#FFFFFF" />
-                  <Text style={s.submitBtnText}>
-                    {selectedAmount
-                      ? `Payer ${selectedAmount.toLocaleString()} FCFA`
-                      : 'Sélectionnez un montant'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
+           
 
             {/* Retour */}
             <TouchableOpacity
