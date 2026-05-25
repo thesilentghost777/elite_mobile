@@ -150,7 +150,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
     { label: 'Emplois\n& Concours', icon: 'briefcase',    color: '#1A3A8F', screen: 'Jobs' },
     { label: 'Financement',         icon: 'cash-outline',  color: '#F5A623', screen: 'Contests' },
     { label: 'FAQ',                 icon: 'help-circle',   color: '#2E6CB8', screen: 'FAQ' },
-    { label: 'Forum\n& Chat',       icon: 'chatbubbles',   color: '#4A90D9', screen: 'Library' },
+    { label: 'Forum\n& Chat',       icon: 'chatbubbles',   color: '#4A90D9', screen: 'Communauter' },
   ];
 
   return (

@@ -17,7 +17,6 @@ const { width: W, height: H } = Dimensions.get('window');
 interface ProfileScreenProps { navigation: any; }
 interface CareerProfile { id: number; nom: string; secteur: string; description: string; }
 
-// ── Silhouette Afrique (identique OTP/Register/Login) ────
 const AFRICA_DOTS: [number, number][] = [
   [3,0],[4,0],[5,0],
   [2,1],[3,1],[4,1],[5,1],[6,1],
@@ -35,6 +34,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   const { user, logout, updateUser, refreshProfile } = useAuthStore();
   const [showEditModal, setShowEditModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [careerProfile, setCareerProfile] = useState<CareerProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
@@ -85,6 +85,33 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
       { text: 'Annuler', style: 'cancel' },
       { text: 'Déconnexion', style: 'destructive', onPress: async () => { await logout(); } },
     ]);
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Supprimer le compte',
+      'Cette action est irréversible. Votre compte sera définitivement supprimé. Continuer ?',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            setIsDeletingAccount(true);
+            try {
+              await api.deleteAccount();
+              Alert.alert('Compte supprimé', 'Votre compte a été supprimé avec succès.', [
+                { text: 'OK', onPress: async () => { await logout(); } },
+              ]);
+            } catch (error: any) {
+              Alert.alert('Erreur', error?.response?.data?.message || 'Une erreur est survenue.');
+            } finally {
+              setIsDeletingAccount(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleSaveProfile = async () => {
@@ -158,7 +185,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const menuItems = [
-    { icon: 'wallet', label: 'Portefeuille', screen: 'Wallet', color: '#1A3A8F' },
     { icon: 'receipt', label: 'Historique transactions', screen: 'Transactions', color: '#2E6CB8' },
     { icon: 'people', label: 'Mes Invitations', screen: 'Referral', color: '#764ba2' },
     { icon: 'briefcase', label: 'Offres d\'emploi & Concours', screen: 'Jobs', color: '#F5A623' },
@@ -186,28 +212,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             end={{ x: 0.5, y: 0 }}
             style={s.header}
           >
-            {/* Panneaux latéraux */}
             <View style={s.diagLeft} />
             <View style={s.diagRight} />
-            {/* Halo central */}
             <View style={s.centerGlow} />
 
-            {/* Afrique filigrane */}
             <View style={s.africaWrap} pointerEvents="none">
               {AFRICA_DOTS.map(([col, row], i) => (
                 <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
               ))}
             </View>
 
-            {/* Titre */}
             <Text style={s.headerTitle}>Mon Profil</Text>
 
-            {/* Avatar */}
             <View style={s.avatarRing}>
-              <LinearGradient
-                colors={['#1A3A8F', '#2E6CB8', '#4A90D9']}
-                style={s.avatarCircle}
-              >
+              <LinearGradient colors={['#1A3A8F', '#2E6CB8', '#4A90D9']} style={s.avatarCircle}>
                 <Text style={s.avatarText}>{initials}</Text>
               </LinearGradient>
               <TouchableOpacity style={s.editDot} onPress={handleOpenEditModal} activeOpacity={0.7}>
@@ -215,12 +233,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            {/* Nom */}
             <Text style={s.userName}>{user?.prenom} {user?.nom}</Text>
             <Text style={s.userSub}>{user?.telephone}</Text>
             {user?.email && <Text style={s.userEmail}>{user.email}</Text>}
 
-            {/* Pills infos */}
             <View style={s.infoPills}>
               <View style={s.infoPill}>
                 <Ionicons name="school-outline" size={12} color="rgba(255,255,255,0.8)" />
@@ -232,7 +248,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
               </View>
             </View>
 
-            {/* Profil de carrière */}
             {user?.profile_chosen && (
               <View style={s.careerPill}>
                 {loadingProfile ? (
@@ -257,20 +272,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
               </View>
             )}
 
-            {/* Points badge */}
             <View style={s.pointsBadge}>
               <Ionicons name="wallet-outline" size={14} color="#F5A623" />
               <Text style={s.pointsText}>{user?.solde_points || 0} points</Text>
             </View>
           </LinearGradient>
 
-          {/* ── Liseré bleu vif ── */}
           <View style={s.cardLine} />
 
           {/* ── CARTE BLANCHE ── */}
           <View style={s.whiteCard}>
-
-            {/* Menu */}
             {menuItems.map((item, index) => (
               <TouchableOpacity
                 key={index}
@@ -286,23 +297,37 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
               </TouchableOpacity>
             ))}
 
-            {/* Séparateur */}
             <View style={s.sep} />
 
-                    <TouchableOpacity 
-            style={[s.logoutBtn, { marginBottom: 16 }]} 
-            onPress={handleLogout} 
-            activeOpacity={0.75}
-          >
-            <Ionicons name="log-out-outline" size={20} color="#dc2626" />
-            <Text style={s.logoutText}>Déconnexion</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.logoutBtn, { marginBottom: 12 }]}
+              onPress={handleLogout}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="log-out-outline" size={20} color="#dc2626" />
+              <Text style={s.logoutText}>Déconnexion</Text>
+            </TouchableOpacity>
 
-          
-          <TouchableOpacity style={s.poweredBy} onPress={openTF237Site}>
-            <Text style={s.poweredByText}>Développé par </Text>
-            <Text style={s.poweredByBrand}>TFS237</Text>
-          </TouchableOpacity>
+            {/* ── Bouton Supprimer le compte ── */}
+            <TouchableOpacity
+              style={s.deleteBtn}
+              onPress={handleDeleteAccount}
+              activeOpacity={0.75}
+              disabled={isDeletingAccount}
+            >
+              {isDeletingAccount
+                ? <ActivityIndicator size="small" color="#dc2626" />
+                : <>
+                    <Ionicons name="trash-outline" size={20} color="#dc2626" />
+                    <Text style={s.logoutText}>Supprimer mon compte</Text>
+                  </>
+              }
+            </TouchableOpacity>
+
+            <TouchableOpacity style={s.poweredBy} onPress={openTF237Site}>
+              <Text style={s.poweredByText}>Développé par </Text>
+              <Text style={s.poweredByBrand}>TFS237</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
 
@@ -315,8 +340,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
         >
           <View style={s.modalWrapper}>
             <View style={s.modalInner}>
-
-              {/* Modal header */}
               <View style={s.modalHeader}>
                 <Text style={s.modalTitle}>Modifier le profil</Text>
                 <TouchableOpacity onPress={handleCloseModal} style={s.closeBtn} disabled={isLoading}>
@@ -326,7 +349,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
 
-              {/* Liseré */}
               <View style={[s.cardLine, { marginBottom: 0 }]} />
 
               <KeyboardAvoidingView
@@ -407,7 +429,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#040D24' },
 
-  /* ── Header gradient ── */
   header: {
     paddingTop: 56, paddingBottom: 28,
     paddingHorizontal: 24, alignItems: 'center',
@@ -439,7 +460,6 @@ const s = StyleSheet.create({
     borderRadius: 2, backgroundColor: '#FFFFFF',
   },
 
-  /* Avatar */
   headerTitle: {
     fontSize: 13, fontWeight: '500',
     color: 'rgba(255,255,255,0.50)', marginBottom: 16, zIndex: 1,
@@ -455,9 +475,7 @@ const s = StyleSheet.create({
     width: 72, height: 72, borderRadius: 36,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: {
-    fontSize: 26, fontWeight: '800', color: '#FFFFFF',
-  },
+  avatarText: { fontSize: 26, fontWeight: '800', color: '#FFFFFF' },
   editDot: {
     position: 'absolute', bottom: -2, right: -2,
     width: 28, height: 28, borderRadius: 14,
@@ -466,36 +484,22 @@ const s = StyleSheet.create({
     borderWidth: 2.5, borderColor: '#040D24', zIndex: 10,
   },
 
-  /* Textes */
   userName: {
     fontSize: 22, fontWeight: '800', color: '#FFFFFF',
     letterSpacing: 0.3, marginBottom: 4, zIndex: 1,
   },
-  userSub: {
-    fontSize: 12, color: 'rgba(255,255,255,0.50)',
-    marginBottom: 2, zIndex: 1,
-  },
-  userEmail: {
-    fontSize: 12, color: 'rgba(255,255,255,0.40)',
-    marginBottom: 12, zIndex: 1,
-  },
+  userSub: { fontSize: 12, color: 'rgba(255,255,255,0.50)', marginBottom: 2, zIndex: 1 },
+  userEmail: { fontSize: 12, color: 'rgba(255,255,255,0.40)', marginBottom: 12, zIndex: 1 },
 
-  /* Pills infos */
-  infoPills: {
-    flexDirection: 'row', gap: 8,
-    marginBottom: 12, zIndex: 1,
-  },
+  infoPills: { flexDirection: 'row', gap: 8, marginBottom: 12, zIndex: 1 },
   infoPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     backgroundColor: 'rgba(255,255,255,0.09)',
     paddingHorizontal: 12, paddingVertical: 5,
     borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
   },
-  infoPillText: {
-    fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.80)',
-  },
+  infoPillText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.80)' },
 
-  /* Career pill */
   careerPill: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     backgroundColor: 'rgba(255,255,255,0.09)',
@@ -517,26 +521,17 @@ const s = StyleSheet.create({
   },
   modeText: { fontSize: 10, fontWeight: '700', color: '#F5A623' },
 
-  /* Points badge */
   pointsBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: 'rgba(245,166,35,0.15)',
     borderWidth: 1, borderColor: 'rgba(245,166,35,0.30)',
-    borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6,
-    zIndex: 1,
+    borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6, zIndex: 1,
   },
   pointsText: { fontSize: 13, fontWeight: '700', color: '#F5A623' },
 
-  /* Liseré */
-  cardLine: {
-    height: 3, backgroundColor: '#2E6CB8',
-  },
+  cardLine: { height: 3, backgroundColor: '#2E6CB8' },
 
-  /* Carte blanche */
-  whiteCard: {
-    flex: 1, backgroundColor: '#FFFFFF',
-    paddingTop: 8,
-  },
+  whiteCard: { flex: 1, backgroundColor: '#FFFFFF', paddingTop: 8 },
   menuItem: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 20, paddingVertical: 16,
@@ -547,42 +542,37 @@ const s = StyleSheet.create({
     width: 40, height: 40, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center', marginRight: 14,
   },
-  menuLabel: {
-    flex: 1, fontSize: 14, color: '#1a1a1a', fontWeight: '500',
-  },
-  sep: {
-    height: 0.5, backgroundColor: '#EBF2FF', marginHorizontal: 20, marginVertical: 4,
-  },
+  menuLabel: { flex: 1, fontSize: 14, color: '#1a1a1a', fontWeight: '500' },
+  sep: { height: 0.5, backgroundColor: '#EBF2FF', marginHorizontal: 20, marginVertical: 4 },
+
   logoutBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     marginHorizontal: 20, marginTop: 12,
     paddingVertical: 14, borderRadius: 14,
     backgroundColor: 'rgba(220,38,38,0.08)',
   },
-  logoutText: {
-    fontSize: 14, fontWeight: '700', color: '#dc2626',
+  deleteBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    marginHorizontal: 20, marginTop: 8, marginBottom: 16,
+    paddingVertical: 14, borderRadius: 14,
+    backgroundColor: 'rgba(220,38,38,0.05)',
+    borderWidth: 1, borderColor: 'rgba(220,38,38,0.15)',
   },
+  logoutText: { fontSize: 14, fontWeight: '700', color: '#dc2626' },
+
   poweredBy: {
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-    paddingVertical: 24,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 24,
   },
   poweredByText: { fontSize: 12, color: '#7FA5D0' },
   poweredByBrand: { fontSize: 12, fontWeight: '800', color: '#1A3A8F' },
 
-  /* ── Modal ── */
   modalWrapper: { flex: 1, backgroundColor: '#040D24' },
-  modalInner: {
-    flex: 1,
-    paddingTop: Platform.OS === 'ios' ? 60 : 24,
-  },
+  modalInner: { flex: 1, paddingTop: Platform.OS === 'ios' ? 60 : 24 },
   modalHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 24, paddingBottom: 16,
   },
-  modalTitle: {
-    fontSize: 22, fontWeight: '800', color: '#FFFFFF',
-    letterSpacing: 0.3,
-  },
+  modalTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.3 },
   closeBtn: { padding: 4 },
   closeCircle: {
     width: 36, height: 36, borderRadius: 18,
@@ -595,10 +585,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 24, paddingTop: 28, paddingBottom: 40,
   },
   inputGroup: { marginBottom: 18 },
-  inputLabel: {
-    fontSize: 12, color: '#4A6FA8',
-    marginBottom: 8, fontWeight: '700',
-  },
+  inputLabel: { fontSize: 12, color: '#4A6FA8', marginBottom: 8, fontWeight: '700' },
   input: {
     backgroundColor: '#F8FAFF', borderRadius: 14,
     paddingHorizontal: 16, paddingVertical: 14,
@@ -609,13 +596,10 @@ const s = StyleSheet.create({
     marginTop: 8, paddingTop: 20,
     borderTopWidth: 1, borderTopColor: '#EBF2FF',
   },
-  sectionTitle: {
-    fontSize: 14, fontWeight: '700', color: '#1A3A8F', marginBottom: 16,
-  },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: '#1A3A8F', marginBottom: 16 },
   saveBtn: {
     backgroundColor: '#1A3A8F', borderRadius: 14,
-    paddingVertical: 16, alignItems: 'center',
-    marginTop: 24,
+    paddingVertical: 16, alignItems: 'center', marginTop: 24,
     shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.28, shadowRadius: 10, elevation: 6,
   },
