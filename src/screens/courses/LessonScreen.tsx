@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   StatusBar,
   Dimensions,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +18,7 @@ import { WebView } from 'react-native-webview';
 import { useCourseStore } from '../../store/courseStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-const { width: W } = Dimensions.get('window');
+const { width: W, height: H } = Dimensions.get('window');
 
 const AFRICA_DOTS: [number, number][] = [
   [3,0],[4,0],[5,0],
@@ -37,35 +38,94 @@ interface LessonScreenProps {
   route: any;
 }
 
+type StepKey = 1 | 2 | 3;
+
 export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route }) => {
   const { lessonId } = route.params;
   const { currentLesson, fetchLesson, completeLesson, fetchChapterLessons } = useCourseStore();
-  const [showVideo, setShowVideo] = useState(false);
-  const [completing, setCompleting] = useState(false);
-  const [showWebView, setShowWebView] = useState(false);
 
-  useEffect(() => { fetchLesson(lessonId); }, [lessonId]);
+  const [currentStep, setCurrentStep] = useState<StepKey>(1);
+  const [showExplanationVideo, setShowExplanationVideo] = useState(false);
+  const [showPracticeVideo, setShowPracticeVideo] = useState(false);
+  const [showFullscreenWeb, setShowFullscreenWeb] = useState(false);
+  const [completing, setCompleting] = useState(false);
+
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    fetchLesson(lessonId);
+    setCurrentStep(1);
+    setShowExplanationVideo(false);
+    setShowPracticeVideo(false);
+  }, [lessonId]);
 
   const handleComplete = async () => {
     if (!currentLesson) return;
     setCompleting(true);
     try {
-      await completeLesson(lessonId);
-      if (currentLesson.chapter?.id) {
-        await fetchChapterLessons(currentLesson.chapter.id);
+      const response = await completeLesson(lessonId);
+      const resData = response?.data || response;
+      const targetModuleId = currentLesson.module?.id || currentLesson.chapter?.module?.id || currentLesson.chapter_id;
+      if (targetModuleId) {
+        try {
+          await useCourseStore.getState().fetchModuleLessons(targetModuleId);
+        } catch {}
       }
-      Alert.alert('Leçon terminée 🎉', 'Votre progression a été enregistrée.', [
-        {
-          text: 'Continuer',
-          onPress: () => {
-            if (currentLesson?.next_lesson?.id) {
-              navigation.replace('Lesson', { lessonId: currentLesson.next_lesson.id });
-            } else {
-              navigation.goBack();
-            }
-          },
-        },
-      ]);
+
+      const hasNextLesson = Boolean(currentLesson?.next_lesson?.id);
+      const hasQuiz = resData?.has_quiz ?? (useCourseStore.getState().currentModule?.has_quiz ?? false);
+
+      if (hasNextLesson) {
+        Alert.alert(
+          'Leçon terminée 🎉',
+          'Félicitations ! Vous avez terminé toutes les étapes de cette leçon.',
+          [
+            {
+              text: 'Leçon suivante ➔',
+              onPress: () => {
+                navigation.replace('Lesson', { lessonId: currentLesson.next_lesson!.id });
+              },
+            },
+            {
+              text: 'Retour au module',
+              onPress: () => navigation.goBack(),
+              style: 'cancel',
+            },
+          ]
+        );
+      } else {
+        // Dernière leçon du module
+        if (hasQuiz) {
+          Alert.alert(
+            'Toutes les leçons terminées ! 🏆',
+            'Vous avez terminé toutes les leçons de ce module. Vous pouvez maintenant passer le quiz de fin pour valider le module.',
+            [
+              {
+                text: 'Passer au Quiz du module ➔',
+                onPress: () => {
+                  navigation.replace('Quiz', { moduleId: targetModuleId, chapterId: targetModuleId });
+                },
+              },
+              {
+                text: 'Retour au module',
+                onPress: () => navigation.goBack(),
+                style: 'cancel',
+              },
+            ]
+          );
+        } else {
+          Alert.alert(
+            'Module validé 🎉',
+            'Félicitations ! Toutes les leçons de ce module sont terminées. Ce module ne comportant pas de quiz, il est automatiquement validé et le module suivant est débloqué !',
+            [
+              {
+                text: 'Terminer et Continuer ➔',
+                onPress: () => navigation.goBack(),
+              },
+            ]
+          );
+        }
+      }
     } catch (error: any) {
       Alert.alert('Erreur', error.message || 'Erreur lors de la validation');
     } finally {
@@ -73,16 +133,26 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
     }
   };
 
-  const getEmbedUrl = (url: string) => {
-    if (url.includes('youtube.com/watch')) {
-      const videoId = url.split('v=')[1]?.split('&')[0];
-      return `https://www.youtube.com/embed/${videoId}`;
+  const goToStep = (step: StepKey) => {
+    setCurrentStep(step);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const getEmbedUrl = (url?: string) => {
+    if (!url) return '';
+    const trimmed = url.trim();
+    if (trimmed.includes('youtube.com/watch')) {
+      const videoId = trimmed.split('v=')[1]?.split('&')[0];
+      return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`;
     }
-    if (url.includes('youtu.be/')) {
-      const videoId = url.split('youtu.be/')[1]?.split('?')[0];
-      return `https://www.youtube.com/embed/${videoId}`;
+    if (trimmed.includes('youtu.be/')) {
+      const videoId = trimmed.split('youtu.be/')[1]?.split('?')[0];
+      return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`;
     }
-    return url;
+    if (trimmed.includes('youtube.com/embed/')) {
+      return trimmed.includes('?') ? trimmed : `${trimmed}?autoplay=1&rel=0&playsinline=1`;
+    }
+    return trimmed;
   };
 
   /* ── Écran de chargement ── */
@@ -109,6 +179,9 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
     );
   }
 
+  const explanationVideoUrl = currentLesson.url_video_explication || currentLesson.url_video;
+  const practiceVideoUrl = currentLesson.url_video_pratique || currentLesson.url_video;
+
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
@@ -131,7 +204,7 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
             ))}
           </View>
 
-          {/* Barre top : retour + badge complété */}
+          {/* Barre top : retour + chapitre + badge complété */}
           <View style={s.headerTopRow}>
             <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.7}>
               <View style={s.backCircle}>
@@ -139,204 +212,499 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
               </View>
             </TouchableOpacity>
 
-            {currentLesson.is_completed && (
-              <View style={s.completedBadge}>
-                <Ionicons name="checkmark-circle" size={14} color="#22C55E" />
-                <Text style={s.completedText}>Complétée</Text>
-              </View>
-            )}
+            <View style={s.headerMetaRight}>
+              {(currentLesson.module?.nom || currentLesson.chapter?.nom) ? (
+                <View style={s.chapterPill}>
+                  <Ionicons name="book-outline" size={11} color="#C4B5F4" />
+                  <Text style={s.chapterPillText} numberOfLines={1}>
+                    {currentLesson.module?.nom || currentLesson.chapter?.nom}
+                  </Text>
+                </View>
+              ) : null}
+
+              {currentLesson.is_completed && (
+                <View style={s.completedBadge}>
+                  <Ionicons name="checkmark-circle" size={13} color="#22C55E" />
+                  <Text style={s.completedText}>Validée</Text>
+                </View>
+              )}
+            </View>
           </View>
 
-          {/* Titre */}
-          <Text style={s.headerLabel}>Leçon</Text>
-          <Text style={s.headerTitle} numberOfLines={3}>{currentLesson.titre}</Text>
+          {/* Titre leçon */}
+          <Text style={s.headerLabel}>Leçon en 3 parties</Text>
+          <Text style={s.headerTitle} numberOfLines={2}>{currentLesson.titre}</Text>
 
-          {/* Pills */}
-          <View style={s.statRow}>
-            {currentLesson.duree_minutes > 0 && (
-              <View style={s.statPill}>
-                <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.8)" />
-                <Text style={s.statPillText}>{currentLesson.duree_minutes} min</Text>
+          {/* ══════════════════════════════════════════
+              STEPPER INTERACTIF (1 - Théorie | 2 - Explication | 3 - Pratique)
+          ══════════════════════════════════════════ */}
+          <View style={s.stepperContainer}>
+            {/* Step 1 : Théorie */}
+            <TouchableOpacity
+              style={[s.stepTab, currentStep === 1 && s.stepTabActive]}
+              onPress={() => goToStep(1)}
+              activeOpacity={0.8}
+            >
+              <View style={[
+                s.stepCircle,
+                currentStep === 1 && s.stepCircleActive,
+                currentStep > 1 && s.stepCircleDone,
+              ]}>
+                {currentStep > 1 ? (
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="document-text" size={13} color={currentStep === 1 ? '#FFFFFF' : '#7FA5D0'} />
+                )}
               </View>
-            )}
-            {currentLesson.url_video && (
-              <View style={s.statPill}>
-                <Ionicons name="videocam" size={12} color="#4A90D9" />
-                <Text style={[s.statPillText, { color: '#4A90D9' }]}>Vidéo</Text>
+              <View style={s.stepTextWrap}>
+                <Text style={[s.stepNumberText, currentStep === 1 && s.stepNumberTextActive]}>1. Théorie</Text>
+                <Text style={[s.stepSubtitle, currentStep === 1 && s.stepSubtitleActive]}>Cours HTML</Text>
               </View>
-            )}
-            {currentLesson.url_web && (
-              <View style={s.statPill}>
-                <Ionicons name="globe" size={12} color="#764ba2" />
-                <Text style={[s.statPillText, { color: '#C4B5F4' }]}>Cours web</Text>
+            </TouchableOpacity>
+
+            <View style={[s.stepLine, currentStep >= 2 && s.stepLineActive]} />
+
+            {/* Step 2 : Explication */}
+            <TouchableOpacity
+              style={[s.stepTab, currentStep === 2 && s.stepTabActive]}
+              onPress={() => goToStep(2)}
+              activeOpacity={0.8}
+            >
+              <View style={[
+                s.stepCircle,
+                currentStep === 2 && s.stepCircleActive,
+                currentStep > 2 && s.stepCircleDone,
+              ]}>
+                {currentStep > 2 ? (
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="videocam" size={13} color={currentStep === 2 ? '#FFFFFF' : '#7FA5D0'} />
+                )}
               </View>
-            )}
+              <View style={s.stepTextWrap}>
+                <Text style={[s.stepNumberText, currentStep === 2 && s.stepNumberTextActive]}>2. Explication</Text>
+                <Text style={[s.stepSubtitle, currentStep === 2 && s.stepSubtitleActive]}>Vidéo</Text>
+              </View>
+            </TouchableOpacity>
+
+            <View style={[s.stepLine, currentStep >= 3 && s.stepLineActive]} />
+
+            {/* Step 3 : Pratique */}
+            <TouchableOpacity
+              style={[s.stepTab, currentStep === 3 && s.stepTabActive]}
+              onPress={() => goToStep(3)}
+              activeOpacity={0.8}
+            >
+              <View style={[
+                s.stepCircle,
+                currentStep === 3 && s.stepCircleActive,
+                currentLesson.is_completed && s.stepCircleDone,
+              ]}>
+                {currentLesson.is_completed ? (
+                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="construct" size={13} color={currentStep === 3 ? '#FFFFFF' : '#7FA5D0'} />
+                )}
+              </View>
+              <View style={s.stepTextWrap}>
+                <Text style={[s.stepNumberText, currentStep === 3 && s.stepNumberTextActive]}>3. Pratique</Text>
+                <Text style={[s.stepSubtitle, currentStep === 3 && s.stepSubtitleActive]}>Exercices</Text>
+              </View>
+            </TouchableOpacity>
           </View>
         </LinearGradient>
 
-        {/* Liseré */}
+        {/* Liseré bleu vif */}
         <View style={s.cardLine} />
 
-        {/* ── Contenu ── */}
+        {/* ══════════════════════════════════════════
+            CONTENU DE L'ÉTAPE ACTIVE
+        ══════════════════════════════════════════ */}
         <ScrollView
+          ref={scrollRef}
           style={s.scrollArea}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={s.scrollContent}
         >
-          {/* ── Vidéo ── */}
-          {currentLesson.url_video && (
-            <View style={s.section}>
-              <Text style={s.sectionLabel}>
-                <Ionicons name="videocam" size={13} color="#1A3A8F" /> Vidéo du cours
-              </Text>
-              <View style={s.videoCard}>
-                {showVideo ? (
-                  <WebView
-                    source={{ uri: getEmbedUrl(currentLesson.url_video) }}
-                    style={{ height: 210 }}
-                    allowsFullscreenVideo
-                    mediaPlaybackRequiresUserAction={false}
-                    javaScriptEnabled
-                    domStorageEnabled
-                    startInLoadingState
-                  />
-                ) : (
-                  <TouchableOpacity style={s.videoPlaceholder} onPress={() => setShowVideo(true)}>
-                    {/* Fond dégradé foncé */}
-                    <LinearGradient
-                      colors={['#040D24', '#0D2060']}
-                      style={StyleSheet.absoluteFill}
+          {/* ══════════════════════════════════════
+              ÉTAPE 1 : THÉORIE (Page Web / WebView)
+          ══════════════════════════════════════ */}
+          {currentStep === 1 && (
+            <View style={s.stepContentBox}>
+              {/* Header de l'étape */}
+              <View style={s.stepCardHeader}>
+                <View style={s.stepBadge}>
+                  <Text style={s.stepBadgeText}>ÉTAPE 1 / 3</Text>
+                </View>
+                <Text style={s.stepMainTitle}>1. Théorie du cours</Text>
+                <Text style={s.stepDesc}>
+                  Consultez attentivement la page web du cours pour acquérir les bases théoriques indispensables.
+                </Text>
+              </View>
+
+              {/* WebView intégrée */}
+              {currentLesson.url_web ? (
+                <View style={s.webViewCard}>
+                  {/* Toolbar WebView */}
+                  <View style={s.webViewToolbar}>
+                    <View style={s.urlBadge}>
+                      <Ionicons name="globe-outline" size={13} color="#2E6CB8" />
+                      <Text style={s.urlBadgeText} numberOfLines={1}>
+                        {currentLesson.url_web}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={s.fullscreenBtn}
+                      onPress={() => setShowFullscreenWeb(true)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="expand-outline" size={15} color="#1A3A8F" />
+                      <Text style={s.fullscreenBtnText}>Plein écran</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Frame WebView */}
+                  <View style={s.webFrameContainer}>
+                    <WebView
+                      source={{ uri: currentLesson.url_web }}
+                      style={s.embeddedWebView}
+                      startInLoadingState
+                      renderLoading={() => (
+                        <View style={s.webLoadingOverlay}>
+                          <ActivityIndicator size="large" color="#1A3A8F" />
+                          <Text style={s.webLoadingText}>Chargement du cours...</Text>
+                        </View>
+                      )}
+                      javaScriptEnabled
+                      domStorageEnabled
+                      allowsInlineMediaPlayback
+                      scalesPageToFit
                     />
-                    {/* Points Afrique en filigrane dans la preview vidéo */}
-                    <View style={s.videoAfricaWrap} pointerEvents="none">
-                      {AFRICA_DOTS.map(([col, row], i) => (
-                        <View key={i} style={[s.videoAfricaDot, { left: col * 10, top: row * 9 }]} />
-                      ))}
-                    </View>
-                    <View style={s.playRing}>
-                      <Ionicons name="play" size={32} color="#FFFFFF" />
-                    </View>
-                    <Text style={s.videoPlayText}>Regarder la vidéo</Text>
-                  </TouchableOpacity>
-                )}
+                  </View>
+                </View>
+              ) : currentLesson.contenu_texte ? (
+                /* Fallback texte */
+                <View style={s.textFallbackCard}>
+                  <View style={s.textHeaderRow}>
+                    <Ionicons name="document-text-outline" size={18} color="#1A3A8F" />
+                    <Text style={s.textHeaderTitle}>Support de cours écrit</Text>
+                  </View>
+                  <Text style={s.contentText}>{currentLesson.contenu_texte}</Text>
+                </View>
+              ) : (
+                <View style={s.emptySupportBox}>
+                  <Ionicons name="document-text-outline" size={36} color="#7FA5D0" />
+                  <Text style={s.emptySupportTitle}>Contenu théorique</Text>
+                  <Text style={s.emptySupportSub}>
+                    Le support théorique pour cette leçon est en cours de mise à jour.
+                  </Text>
+                </View>
+              )}
+
+              {/* Bouton Suivant -> Étape 2 */}
+              <View style={s.stepNavActions}>
+                <TouchableOpacity
+                  style={s.primaryNextBtn}
+                  onPress={() => goToStep(2)}
+                  activeOpacity={0.85}
+                >
+                  <LinearGradient
+                    colors={['#1A3A8F', '#2E6CB8']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={s.btnGradient}
+                  >
+                    <Text style={s.primaryBtnText}>Suivant : Explication Vidéo</Text>
+                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                  </LinearGradient>
+                </TouchableOpacity>
               </View>
             </View>
           )}
 
-          {/* ── Cours en ligne ── */}
-          {currentLesson.url_web && (
-            <View style={s.section}>
-              <Text style={s.sectionLabel}>
-                <Ionicons name="globe" size={13} color="#1A3A8F" /> Cours en ligne
-              </Text>
-              <TouchableOpacity
-                style={s.webCard}
-                onPress={() => setShowWebView(true)}
-                activeOpacity={0.75}
-              >
-                <View style={s.webIconBox}>
-                  <Ionicons name="globe" size={22} color="#764ba2" />
+          {/* ══════════════════════════════════════
+              ÉTAPE 2 : EXPLICATION (Vidéo)
+          ══════════════════════════════════════ */}
+          {currentStep === 2 && (
+            <View style={s.stepContentBox}>
+              {/* Header de l'étape */}
+              <View style={s.stepCardHeader}>
+                <View style={[s.stepBadge, { backgroundColor: 'rgba(74,144,217,0.15)', borderColor: 'rgba(74,144,217,0.30)' }]}>
+                  <Text style={[s.stepBadgeText, { color: '#2E6CB8' }]}>ÉTAPE 2 / 3</Text>
                 </View>
+                <Text style={s.stepMainTitle}>2. Explication de la leçon</Text>
+                <Text style={s.stepDesc}>
+                  Regardez la vidéo explicative pour comprendre les concepts clés abordés dans la partie théorique.
+                </Text>
+              </View>
+
+              {/* Vidéo Player Card */}
+              {explanationVideoUrl ? (
+                <View style={s.videoPlayerCard}>
+                  {showExplanationVideo ? (
+                    <WebView
+                      source={{ uri: getEmbedUrl(explanationVideoUrl) }}
+                      style={s.videoPlayerIframe}
+                      allowsFullscreenVideo
+                      javaScriptEnabled
+                      domStorageEnabled
+                      startInLoadingState
+                      renderLoading={() => (
+                        <View style={s.videoLoadingWrap}>
+                          <ActivityIndicator size="large" color="#1A3A8F" />
+                          <Text style={s.videoLoadingText}>Chargement de la vidéo...</Text>
+                        </View>
+                      )}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      style={s.videoPoster}
+                      onPress={() => setShowExplanationVideo(true)}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={['#040D24', '#0D2060', '#1A3A8F']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <View style={s.videoAfricaWrap} pointerEvents="none">
+                        {AFRICA_DOTS.map(([col, row], i) => (
+                          <View key={i} style={[s.videoAfricaDot, { left: col * 10, top: row * 9 }]} />
+                        ))}
+                      </View>
+
+                      <View style={s.playRing}>
+                        <Ionicons name="play" size={32} color="#FFFFFF" style={{ marginLeft: 3 }} />
+                      </View>
+                      <Text style={s.playPosterTitle}>Lancer l'explication vidéo</Text>
+                      <Text style={s.playPosterSub}>Appuyez pour démarrer la lecture</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ) : (
+                <View style={s.emptySupportBox}>
+                  <Ionicons name="videocam-outline" size={36} color="#7FA5D0" />
+                  <Text style={s.emptySupportTitle}>Vidéo d'explication</Text>
+                  <Text style={s.emptySupportSub}>
+                    La vidéo d'explication pour cette leçon sera disponible prochainement.
+                  </Text>
+                </View>
+              )}
+
+              {/* Fiche récapitulative / conseils */}
+              <View style={s.guideCard}>
+                <View style={s.guideHeaderRow}>
+                  <Ionicons name="bulb-outline" size={18} color="#F5A623" />
+                  <Text style={s.guideTitle}>Conseil d'apprentissage</Text>
+                </View>
+                <Text style={s.guideBody}>
+                  Prenez des notes pendant la vidéo d'explication. Vous passerez ensuite à la vidéo de pratique pour réaliser les manipulations concrètes.
+                </Text>
+              </View>
+
+              {/* Navigation étape 2 */}
+              <View style={s.stepNavActionsRow}>
+                <TouchableOpacity
+                  style={s.secondaryPrevBtn}
+                  onPress={() => goToStep(1)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="arrow-back" size={16} color="#1A3A8F" />
+                  <Text style={s.secondaryBtnText}>1. Théorie</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={s.primaryNextBtnFlex}
+                  onPress={() => goToStep(3)}
+                  activeOpacity={0.85}
+                >
+                  <LinearGradient
+                    colors={['#1A3A8F', '#2E6CB8']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={s.btnGradient}
+                  >
+                    <Text style={s.primaryBtnText}>Suivant : Pratique</Text>
+                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* ══════════════════════════════════════
+              ÉTAPE 3 : PRATIQUE (Vidéo & Validation)
+          ══════════════════════════════════════ */}
+          {currentStep === 3 && (
+            <View style={s.stepContentBox}>
+              {/* Header de l'étape */}
+              <View style={s.stepCardHeader}>
+                <View style={[s.stepBadge, { backgroundColor: 'rgba(245,166,35,0.15)', borderColor: 'rgba(245,166,35,0.35)' }]}>
+                  <Text style={[s.stepBadgeText, { color: '#F5A623' }]}>ÉTAPE 3 / 3</Text>
+                </View>
+                <Text style={s.stepMainTitle}>3. Session pratique</Text>
+                <Text style={s.stepDesc}>
+                  Suivez la démonstration pratique pas à pas et reproduisez les exercices pour valider cette leçon.
+                </Text>
+              </View>
+
+              {/* Vidéo Pratique Card */}
+              {practiceVideoUrl ? (
+                <View style={s.videoPlayerCard}>
+                  {showPracticeVideo ? (
+                    <WebView
+                      source={{ uri: getEmbedUrl(practiceVideoUrl) }}
+                      style={s.videoPlayerIframe}
+                      allowsFullscreenVideo
+                      javaScriptEnabled
+                      domStorageEnabled
+                      startInLoadingState
+                      renderLoading={() => (
+                        <View style={s.videoLoadingWrap}>
+                          <ActivityIndicator size="large" color="#1A3A8F" />
+                          <Text style={s.videoLoadingText}>Chargement de la vidéo pratique...</Text>
+                        </View>
+                      )}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      style={s.videoPoster}
+                      onPress={() => setShowPracticeVideo(true)}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={['#040D24', '#0D2060', '#1A3A8F']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <View style={s.videoAfricaWrap} pointerEvents="none">
+                        {AFRICA_DOTS.map(([col, row], i) => (
+                          <View key={i} style={[s.videoAfricaDot, { left: col * 10, top: row * 9 }]} />
+                        ))}
+                      </View>
+
+                      <View style={[s.playRing, { borderColor: 'rgba(245,166,35,0.4)', backgroundColor: 'rgba(245,166,35,0.15)' }]}>
+                        <Ionicons name="play" size={32} color="#F5A623" style={{ marginLeft: 3 }} />
+                      </View>
+                      <Text style={s.playPosterTitle}>Lancer la session pratique</Text>
+                      <Text style={s.playPosterSub}>Exercices et cas d'application réels</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ) : (
+                <View style={s.emptySupportBox}>
+                  <Ionicons name="construct-outline" size={36} color="#7FA5D0" />
+                  <Text style={s.emptySupportTitle}>Vidéo pratique</Text>
+                  <Text style={s.emptySupportSub}>
+                    La vidéo pratique pour cette leçon sera ajoutée très prochainement.
+                  </Text>
+                </View>
+              )}
+
+              {/* Checklist des 3 étapes */}
+              <View style={s.summaryCard}>
+                <Text style={s.summaryTitle}>Progression de la leçon</Text>
+                <View style={s.summaryItem}>
+                  <Ionicons name="checkmark-circle" size={18} color="#22C55E" />
+                  <Text style={s.summaryItemText}>1. Théorie consultée (cours HTML)</Text>
+                </View>
+                <View style={s.summaryItem}>
+                  <Ionicons name="checkmark-circle" size={18} color="#22C55E" />
+                  <Text style={s.summaryItemText}>2. Explication vidéo visualisée</Text>
+                </View>
+                <View style={s.summaryItem}>
+                  <Ionicons name="radio-button-on" size={18} color="#F5A623" />
+                  <Text style={[s.summaryItemText, { fontWeight: '700', color: '#0A1535' }]}>
+                    3. Pratique & application des exercices
+                  </Text>
+                </View>
+              </View>
+
+              {/* Navigation étape 3 & bouton compléter */}
+              <View style={s.stepNavActionsRow}>
+                <TouchableOpacity
+                  style={s.secondaryPrevBtn}
+                  onPress={() => goToStep(2)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="arrow-back" size={16} color="#1A3A8F" />
+                  <Text style={s.secondaryBtnText}>2. Explication</Text>
+                </TouchableOpacity>
+
                 <View style={{ flex: 1 }}>
-                  <Text style={s.webCardTitle}>Ouvrir le cours</Text>
-                  <Text style={s.webCardUrl} numberOfLines={1}>{currentLesson.url_web}</Text>
+                  {!currentLesson.is_completed ? (
+                    <TouchableOpacity
+                      style={[s.completeBtnGradientWrap, completing && s.btnDisabled]}
+                      onPress={handleComplete}
+                      disabled={completing}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={completing ? ['#EBF2FF', '#EBF2FF'] : ['#16A34A', '#22C55E']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.btnGradient}
+                      >
+                        {completing ? (
+                          <ActivityIndicator size="small" color="#1A3A8F" />
+                        ) : (
+                          <>
+                            <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+                            <Text style={s.primaryBtnText}>Terminer la leçon</Text>
+                          </>
+                        )}
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  ) : currentLesson.next_lesson?.id ? (
+                    <TouchableOpacity
+                      style={s.completeBtnGradientWrap}
+                      onPress={() => navigation.replace('Lesson', { lessonId: currentLesson.next_lesson?.id })}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={['#1A3A8F', '#2E6CB8']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.btnGradient}
+                      >
+                        <Text style={s.primaryBtnText}>Leçon suivante</Text>
+                        <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={s.doneCardBox}>
+                      <Ionicons name="checkmark-circle" size={18} color="#22C55E" />
+                      <Text style={s.doneCardText}>Leçon validée ✓</Text>
+                    </View>
+                  )}
                 </View>
-                <View style={s.webArrow}>
-                  <Ionicons name="arrow-forward" size={16} color="#1A3A8F" />
-                </View>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* ── Contenu texte ── */}
-          {currentLesson.contenu_texte && (
-            <View style={s.section}>
-              <Text style={s.sectionLabel}>
-                <Ionicons name="document-text" size={13} color="#1A3A8F" /> Contenu de la leçon
-              </Text>
-              <View style={s.textCard}>
-                <Text style={s.contentText}>{currentLesson.contenu_texte}</Text>
               </View>
             </View>
           )}
 
-          {/* ── Navigation précédent / suivant ── */}
-          <View style={s.navRow}>
-            {currentLesson.previous_lesson?.id ? (
-              <TouchableOpacity
-                style={s.navBtn}
-                onPress={() => navigation.replace('Lesson', { lessonId: currentLesson.previous_lesson?.id })}
-                activeOpacity={0.75}
-              >
-                <Ionicons name="arrow-back" size={16} color="#1A3A8F" />
-                <Text style={s.navBtnText}>Précédente</Text>
-              </TouchableOpacity>
-            ) : <View style={{ flex: 1 }} />}
-
-            <View style={{ flex: 1 }} />
-
-            {currentLesson.next_lesson?.id ? (
-              <TouchableOpacity
-                style={[s.navBtn, { flexDirection: 'row-reverse' }]}
-                onPress={() => navigation.replace('Lesson', { lessonId: currentLesson.next_lesson?.id })}
-                activeOpacity={0.75}
-              >
-                <Ionicons name="arrow-forward" size={16} color="#1A3A8F" />
-                <Text style={s.navBtnText}>Suivante</Text>
-              </TouchableOpacity>
-            ) : <View style={{ flex: 1 }} />}
-          </View>
-
-          {/* ── Bouton Terminer ── */}
-          {!currentLesson.is_completed ? (
-            <TouchableOpacity
-              style={[s.completeBtn, completing && s.completeBtnDisabled]}
-              onPress={handleComplete}
-              disabled={completing}
-              activeOpacity={0.8}
-            >
-              <LinearGradient
-                colors={completing ? ['#EBF2FF', '#EBF2FF'] : ['#0D2060', '#1A3A8F', '#2E6CB8']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={s.completeBtnGradient}
-              >
-                {completing ? (
-                  <ActivityIndicator size="small" color="#1A3A8F" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
-                    <Text style={s.completeBtnText}>Marquer comme terminée</Text>
-                  </>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
-          ) : (
-            <View style={s.doneBox}>
-              <Ionicons name="checkmark-circle" size={20} color="#22C55E" />
-              <Text style={s.doneText}>Leçon déjà complétée</Text>
-            </View>
-          )}
+          {/* Espace bas */}
+          <View style={{ height: 40 }} />
         </ScrollView>
 
-        {/* ── Modal WebView ── */}
+        {/* ══════════════════════════════════════
+            MODAL PLEIN ÉCRAN POUR LA THÉORIE
+        ══════════════════════════════════════ */}
         <Modal
-          visible={showWebView}
+          visible={showFullscreenWeb}
           animationType="slide"
-          onRequestClose={() => setShowWebView(false)}
+          onRequestClose={() => setShowFullscreenWeb(false)}
         >
           <View style={s.modalWrapper}>
-            {/* Header du modal */}
             <LinearGradient
               colors={['#040D24', '#0A1535', '#1A3A8F']}
               style={s.modalHeader}
             >
-              <TouchableOpacity style={s.closeBtn} onPress={() => setShowWebView(false)}>
+              <TouchableOpacity style={s.closeBtn} onPress={() => setShowFullscreenWeb(false)}>
                 <View style={s.closeCircle}>
                   <Ionicons name="close" size={18} color="#1A3A8F" />
                 </View>
               </TouchableOpacity>
-              <Text style={s.modalTitle} numberOfLines={1}>{currentLesson.titre}</Text>
+              <Text style={s.modalTitle} numberOfLines={1}>
+                {currentLesson.titre} — Théorie
+              </Text>
               <View style={{ width: 36 }} />
             </LinearGradient>
             <View style={{ height: 3, backgroundColor: '#2E6CB8' }} />
@@ -344,6 +712,12 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
               source={{ uri: currentLesson.url_web || '' }}
               style={{ flex: 1 }}
               startInLoadingState
+              renderLoading={() => (
+                <View style={s.webLoadingOverlay}>
+                  <ActivityIndicator size="large" color="#1A3A8F" />
+                  <Text style={s.webLoadingText}>Chargement du cours...</Text>
+                </View>
+              )}
               javaScriptEnabled
               domStorageEnabled
               allowsInlineMediaPlayback
@@ -351,6 +725,7 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
             />
           </View>
         </Modal>
+
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -359,13 +734,15 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#040D24' },
 
-  /* Header */
   loadingHeader: {
     paddingTop: 16, paddingBottom: 40, paddingHorizontal: 24,
   },
+  backButton: { marginBottom: 16, alignSelf: 'flex-start', zIndex: 1 },
+
+  /* Header */
   header: {
-    paddingTop: 16, paddingBottom: 28,
-    paddingHorizontal: 24,
+    paddingTop: 16, paddingBottom: 20,
+    paddingHorizontal: 20,
     position: 'relative', overflow: 'hidden',
   },
   diagLeft: {
@@ -386,7 +763,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(74,144,217,0.07)', zIndex: 0,
   },
   africaWrap: {
-    position: 'absolute', top: 20, right: 24,
+    position: 'absolute', top: 20, right: 20,
     width: 100, height: 100, opacity: 0.07, zIndex: 0,
   },
   africaDot: {
@@ -396,65 +773,202 @@ const s = StyleSheet.create({
 
   headerTopRow: {
     flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: 16, zIndex: 1,
+    alignItems: 'center', marginBottom: 12, zIndex: 1,
   },
-  backButton: { marginBottom: 16, alignSelf: 'flex-start', zIndex: 1 },
   backCircle: {
     width: 36, height: 36, borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center', justifyContent: 'center',
   },
+  headerMetaRight: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+  },
+  chapterPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4,
+    maxWidth: W * 0.45,
+  },
+  chapterPillText: { fontSize: 11, fontWeight: '600', color: '#E0E7FF' },
   completedBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: 'rgba(34,197,94,0.15)',
-    borderWidth: 1, borderColor: 'rgba(34,197,94,0.35)',
-    borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(34,197,94,0.18)',
+    borderWidth: 1, borderColor: 'rgba(34,197,94,0.40)',
+    borderRadius: 14, paddingHorizontal: 9, paddingVertical: 4,
   },
   completedText: { fontSize: 11, fontWeight: '700', color: '#4ADE80' },
 
   headerLabel: {
-    fontSize: 11, fontWeight: '600',
-    color: 'rgba(255,255,255,0.45)',
-    textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4, zIndex: 1,
+    fontSize: 11, fontWeight: '700',
+    color: '#F5A623',
+    textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 2, zIndex: 1,
   },
   headerTitle: {
-    fontSize: 20, fontWeight: '800', color: '#FFFFFF',
-    letterSpacing: 0.2, marginBottom: 14, zIndex: 1, lineHeight: 26,
+    fontSize: 18, fontWeight: '800', color: '#FFFFFF',
+    letterSpacing: 0.2, marginBottom: 16, zIndex: 1, lineHeight: 24,
   },
-  statRow: { flexDirection: 'row', gap: 8, zIndex: 1 },
-  statPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-    paddingHorizontal: 12, paddingVertical: 5,
-    borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
-  },
-  statPillText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.80)' },
 
-  /* Liseré */
+  /* Stepper */
+  stepperContainer: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 14, paddingHorizontal: 10, paddingVertical: 10,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+    zIndex: 1,
+  },
+  stepTab: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingVertical: 2, paddingHorizontal: 4,
+    borderRadius: 10,
+  },
+  stepTabActive: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 8,
+  },
+  stepCircle: {
+    width: 26, height: 26, borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.20)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  stepCircleActive: {
+    backgroundColor: '#2E6CB8',
+    borderColor: '#4A90D9',
+  },
+  stepCircleDone: {
+    backgroundColor: '#22C55E',
+    borderColor: '#4ADE80',
+  },
+  stepTextWrap: {},
+  stepNumberText: {
+    fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.60)',
+  },
+  stepNumberTextActive: {
+    color: '#FFFFFF', fontWeight: '800',
+  },
+  stepSubtitle: {
+    fontSize: 9, color: 'rgba(255,255,255,0.40)', fontWeight: '500',
+  },
+  stepSubtitleActive: {
+    color: '#F5A623', fontWeight: '700',
+  },
+  stepLine: {
+    flex: 1, height: 2, backgroundColor: 'rgba(255,255,255,0.12)',
+    marginHorizontal: 4,
+  },
+  stepLineActive: {
+    backgroundColor: '#2E6CB8',
+  },
+
   cardLine: { height: 3, backgroundColor: '#2E6CB8' },
 
   /* Scroll */
   scrollArea: { flex: 1, backgroundColor: '#F4F8FF' },
-  scrollContent: { padding: 16, paddingBottom: 48 },
+  scrollContent: { padding: 16, paddingBottom: 40 },
 
-  section: { marginBottom: 16 },
-  sectionLabel: {
-    fontSize: 11, fontWeight: '700', color: '#1A3A8F',
-    textTransform: 'uppercase', letterSpacing: 1,
+  stepContentBox: {
+    width: '100%',
+  },
+
+  /* Step Card Header */
+  stepCardHeader: {
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    padding: 16, marginBottom: 14,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6, elevation: 2,
+  },
+  stepBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(26,58,143,0.10)',
+    borderWidth: 1, borderColor: 'rgba(26,58,143,0.20)',
+    borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3,
     marginBottom: 8,
   },
+  stepBadgeText: { fontSize: 10, fontWeight: '800', color: '#1A3A8F', letterSpacing: 0.8 },
+  stepMainTitle: { fontSize: 18, fontWeight: '800', color: '#0A1535', marginBottom: 4 },
+  stepDesc: { fontSize: 13, color: '#64748B', lineHeight: 19 },
 
-  /* Vidéo */
-  videoCard: {
-    borderRadius: 16, overflow: 'hidden',
-    shadowColor: '#1A3A8F',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12, shadowRadius: 10, elevation: 4,
+  /* WebView */
+  webViewCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    overflow: 'hidden', marginBottom: 16,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08, shadowRadius: 8, elevation: 3,
   },
-  videoPlaceholder: {
-    height: 200, alignItems: 'center', justifyContent: 'center',
+  webViewToolbar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 12, paddingVertical: 10,
+    backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0',
+  },
+  urlBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    flex: 1, marginRight: 10,
+  },
+  urlBadgeText: { fontSize: 11, color: '#64748B', flex: 1 },
+  fullscreenBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#EBF2FF', borderRadius: 8,
+    paddingHorizontal: 10, paddingVertical: 5,
+  },
+  fullscreenBtnText: { fontSize: 11, fontWeight: '700', color: '#1A3A8F' },
+  webFrameContainer: {
+    height: H * 0.56,
+    backgroundColor: '#FFFFFF',
+  },
+  embeddedWebView: {
+    flex: 1,
+  },
+  webLoadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  webLoadingText: { fontSize: 13, color: '#1A3A8F', marginTop: 10, fontWeight: '600' },
+
+  /* Text fallback */
+  textFallbackCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    padding: 18, marginBottom: 16,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6, elevation: 2,
+  },
+  textHeaderRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginBottom: 12, paddingBottom: 10,
+    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
+  },
+  textHeaderTitle: { fontSize: 14, fontWeight: '700', color: '#1A3A8F' },
+  contentText: { fontSize: 14, color: '#334155', lineHeight: 23 },
+
+  /* Empty state */
+  emptySupportBox: {
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    padding: 28, alignItems: 'center', justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptySupportTitle: { fontSize: 15, fontWeight: '700', color: '#0A1535', marginTop: 8 },
+  emptySupportSub: { fontSize: 12, color: '#94A3B8', textAlign: 'center', marginTop: 4 },
+
+  /* Video */
+  videoPlayerCard: {
+    backgroundColor: '#040D24', borderRadius: 16,
+    overflow: 'hidden', marginBottom: 14,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14, shadowRadius: 10, elevation: 4,
+  },
+  videoPlayerIframe: {
+    height: 220, backgroundColor: '#000000',
+  },
+  videoLoadingWrap: {
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: '#040D24',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  videoLoadingText: { fontSize: 12, color: '#FFFFFF', marginTop: 8, fontWeight: '600' },
+  videoPoster: {
+    height: 220, alignItems: 'center', justifyContent: 'center',
+    position: 'relative', overflow: 'hidden',
   },
   videoAfricaWrap: {
     position: 'absolute', bottom: 10, right: 16,
@@ -465,85 +979,91 @@ const s = StyleSheet.create({
     borderRadius: 2, backgroundColor: '#FFFFFF',
   },
   playRing: {
-    width: 72, height: 72, borderRadius: 36,
+    width: 68, height: 68, borderRadius: 34,
     backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.30)',
+    borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)',
     alignItems: 'center', justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  videoPlayText: { fontSize: 13, color: 'rgba(255,255,255,0.80)', fontWeight: '600' },
+  playPosterTitle: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginBottom: 2 },
+  playPosterSub: { fontSize: 12, color: 'rgba(255,255,255,0.70)' },
 
-  /* Cours web */
-  webCard: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FFFFFF', borderRadius: 14,
-    padding: 14,
-    shadowColor: '#1A3A8F',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07, shadowRadius: 6, elevation: 2,
-  },
-  webIconBox: {
-    width: 44, height: 44, borderRadius: 12,
-    backgroundColor: 'rgba(118,75,162,0.10)',
-    alignItems: 'center', justifyContent: 'center', marginRight: 12,
-  },
-  webCardTitle: { fontSize: 13, fontWeight: '700', color: '#0A1535', marginBottom: 2 },
-  webCardUrl: { fontSize: 11, color: '#7FA5D0' },
-  webArrow: {
-    width: 32, height: 32, borderRadius: 10,
-    backgroundColor: '#EBF2FF',
-    alignItems: 'center', justifyContent: 'center',
-  },
-
-  /* Texte */
-  textCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 14,
-    padding: 16,
-    shadowColor: '#1A3A8F',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 6, elevation: 2,
-  },
-  contentText: { fontSize: 14, color: '#334155', lineHeight: 22 },
-
-  /* Navigation */
-  navRow: {
-    flexDirection: 'row', alignItems: 'center',
+  /* Guide card */
+  guideCard: {
+    backgroundColor: '#FFFBEB', borderRadius: 14,
+    padding: 14, borderWidth: 1, borderColor: '#FDE68A',
     marginBottom: 16,
   },
-  navBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#FFFFFF', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 10,
-    shadowColor: '#1A3A8F',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06, shadowRadius: 4, elevation: 1,
+  guideHeaderRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4,
   },
-  navBtnText: { fontSize: 13, fontWeight: '700', color: '#1A3A8F' },
+  guideTitle: { fontSize: 13, fontWeight: '700', color: '#92400E' },
+  guideBody: { fontSize: 12, color: '#78350F', lineHeight: 18 },
 
-  /* Bouton compléter */
-  completeBtn: { borderRadius: 16, overflow: 'hidden', marginBottom: 8 },
-  completeBtnDisabled: { opacity: 0.6 },
-  completeBtnGradient: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 10, paddingVertical: 16,
+  /* Summary checklist */
+  summaryCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    padding: 16, marginBottom: 16,
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06, shadowRadius: 6, elevation: 2,
+  },
+  summaryTitle: { fontSize: 13, fontWeight: '800', color: '#0A1535', marginBottom: 10 },
+  summaryItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginBottom: 8,
+  },
+  summaryItemText: { fontSize: 13, color: '#475569' },
+
+  /* Buttons & Nav */
+  stepNavActions: {
+    marginTop: 4,
+  },
+  stepNavActionsRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    marginTop: 4,
+  },
+  primaryNextBtn: {
+    borderRadius: 14, overflow: 'hidden',
     shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.30, shadowRadius: 10, elevation: 6,
+    shadowOpacity: 0.25, shadowRadius: 8, elevation: 5,
   },
-  completeBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
-
-  doneBox: {
+  primaryNextBtnFlex: {
+    flex: 1, borderRadius: 14, overflow: 'hidden',
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25, shadowRadius: 8, elevation: 5,
+  },
+  secondaryPrevBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#FFFFFF', borderRadius: 14,
+    paddingHorizontal: 16, paddingVertical: 14,
+    borderWidth: 1.5, borderColor: '#D4E3F5',
+  },
+  secondaryBtnText: { fontSize: 13, fontWeight: '700', color: '#1A3A8F' },
+  btnGradient: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, paddingVertical: 14,
-    backgroundColor: 'rgba(34,197,94,0.08)',
-    borderRadius: 14, borderWidth: 1, borderColor: 'rgba(34,197,94,0.20)',
+    gap: 8, paddingVertical: 15, paddingHorizontal: 16,
   },
-  doneText: { fontSize: 14, fontWeight: '700', color: '#16A34A' },
+  primaryBtnText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  btnDisabled: { opacity: 0.6 },
+  completeBtnGradientWrap: {
+    borderRadius: 14, overflow: 'hidden',
+    shadowColor: '#16A34A', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25, shadowRadius: 8, elevation: 5,
+  },
+  doneCardBox: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, backgroundColor: 'rgba(34,197,94,0.10)',
+    borderRadius: 14, paddingVertical: 14,
+    borderWidth: 1, borderColor: 'rgba(34,197,94,0.25)',
+  },
+  doneCardText: { fontSize: 13, fontWeight: '700', color: '#16A34A' },
 
-  /* Modal WebView */
+  /* Modal Fullscreen WebView */
   modalWrapper: { flex: 1, backgroundColor: '#040D24' },
   modalHeader: {
     flexDirection: 'row', alignItems: 'center',
-    paddingTop: 56, paddingBottom: 16, paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 56 : 24,
+    paddingBottom: 16, paddingHorizontal: 18,
   },
   closeBtn: { marginRight: 12 },
   closeCircle: {
@@ -552,7 +1072,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   modalTitle: {
-    flex: 1, fontSize: 16, fontWeight: '800',
+    flex: 1, fontSize: 15, fontWeight: '800',
     color: '#FFFFFF', letterSpacing: 0.2,
   },
 });

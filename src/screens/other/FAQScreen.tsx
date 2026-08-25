@@ -64,12 +64,12 @@ const FAQ_DATA = [
         a: 'Allez dans l\'onglet Formations, sélectionnez un pack, choisissez la durée souhaitée et confirmez l\'achat avec vos points.',
       },
       {
-        q: 'Comment fonctionne le système de quiz ?',
-        a: 'Chaque chapitre se termine par un quiz. Vous devez obtenir au moins 14/20 pour passer au chapitre suivant. Entre 10 et 14, vous pouvez parrainer 4 personnes pour débloquer.',
+        q: 'Comment fonctionne la progression et les quiz ?',
+        a: 'Les formations sont structurées en Modules contenant des leçons. Si un module a un quiz, vous devez obtenir au moins 14/20 pour débloquer le module suivant (ou parrainer si note entre 10 et 14). Si le module n\'a pas de quiz, il est automatiquement validé dès que toutes ses leçons sont terminées !',
       },
       {
         q: 'Que se passe-t-il si j\'échoue au quiz ?',
-        a: 'Vous pouvez recommencer le chapitre ou parrainer 4 nouveaux membres pour débloquer le chapitre suivant.',
+        a: 'Vous pouvez recommencer le quiz pour améliorer votre note ou parrainer de nouveaux membres si votre score atteint le palier de parrainage (10/20).',
       },
     ],
   },

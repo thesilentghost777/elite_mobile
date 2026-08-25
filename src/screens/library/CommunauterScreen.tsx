@@ -13,9 +13,15 @@ export const CommunauterScreen = () => {
     <SafeAreaProvider>
       <SafeAreaView style={styles.container} edges={['top']}>
         <WebView
-          source={{ uri: 'https://elite.supahuman.site/espace/communaute' }}
+          source={{ uri: 'https://elite.tfs237.com/espace/communaute' }}
           style={styles.webview}
           startInLoadingState={true}
+          nestedScrollEnabled={true}
+          overScrollMode="never"
+          allowsBackForwardNavigationGestures={false}
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
+          showsVerticalScrollIndicator={true}
           renderLoading={() => (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={COLORS.primary} />

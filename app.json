@@ -45,6 +45,7 @@
       "expo-updates",
       "expo-secure-store",
       "expo-font",
+      "expo-av",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "@react-native-google-signin/google-signin"

@@ -1,8 +1,7 @@
 import axios, { AxiosInstance } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const BASE_URL = 'https://elite.supahuman.site/api';
-//const BASE_URL = 'http://10.89.168.131:8000/api'; // LOCAL TESTING
+const BASE_URL = 'https://elite.tfs237.com/api';
 class ApiService {
   private api: AxiosInstance;
 
@@ -78,6 +77,10 @@ async logout() {
   return this.api.post('/auth/logout');
 }
 
+async deleteAccount() {
+  return this.api.delete('/auth/delete-account');
+}
+
 async getProfile() {
   return this.api.get('/auth/profile');
 }
@@ -113,12 +116,36 @@ async checkReferralCode(code: string) {
     return this.api.post('/payment/check-status', { payment_token });
   }
 
+  async getInstallments() {
+    return this.api.get('/payments/installments');
+  }
+
+  async getOpportunities() {
+    return this.api.get('/opportunities');
+  }
+
+  async payInstallment(installmentId: number) {
+    return this.api.post(`/payments/installments/${installmentId}/pay`);
+  }
+
+  async partnerLogin(email: string, password: string) {
+    return this.api.post('/partner/login', { email, password });
+  }
+
   async useCashCode(code: string) {
     return this.api.post('/wallet/use-cash-code', { code });
   }
 
   async getTransactions(params?: { type?: string; page?: number }) {
     return this.api.get('/wallet/transactions', { params });
+  }
+
+  async findUser(telephone: string) {
+    return this.api.post('/wallet/find-user', { telephone });
+  }
+
+  async transfer(receiver_phone: string, points: number, motif?: string) {
+    return this.api.post('/wallet/transfer', { receiver_phone, points, motif });
   }
 
   // ============================================================
@@ -201,6 +228,23 @@ async checkReferralCode(code: string) {
     return this.api.get(`/packs/${packId}/modules`);
   }
 
+  async getModuleLessons(moduleId: number) {
+    return this.api.get(`/modules/${moduleId}/lessons`);
+  }
+
+  async getModuleQuiz(moduleId: number) {
+    return this.api.get(`/modules/${moduleId}/quiz`);
+  }
+
+  async getModuleQuizInfo(moduleId: number) {
+    return this.api.get(`/modules/${moduleId}/quiz-info`);
+  }
+
+  async unlockModuleByReferral(moduleId: number) {
+    return this.api.post(`/modules/${moduleId}/unlock-by-referral`);
+  }
+
+  // Compatibility aliases
   async getModuleChapters(moduleId: number) {
     return this.api.get(`/modules/${moduleId}/chapters`);
   }
@@ -232,6 +276,13 @@ async checkReferralCode(code: string) {
   async unlockChapterByReferral(chapterId: number) {
     return this.api.post(`/chapters/${chapterId}/unlock-by-referral`);
   }
+
+  async getPartnerDashboard() { return this.api.get('/partner/dashboard'); }
+  async getPartnerCentres() { return this.api.get('/partner/centres'); }
+  async getPartnerPlans() { return this.api.get('/partner/plans'); }
+  async savePartnerPlan(data: any) { return this.api.post('/partner/plans', data); }
+  async getPartnerSchedules() { return this.api.get('/partner/schedules'); }
+  async savePartnerSchedule(data: any) { return this.api.post('/partner/schedules', data); }
 
   // ============================================================
   // REFERRAL

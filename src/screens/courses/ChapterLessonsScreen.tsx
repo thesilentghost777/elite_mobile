@@ -43,20 +43,42 @@ interface QuizInfo {
 }
 
 export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navigation, route }) => {
-  const { chapterId, chapterName, hasQuiz } = route.params;
-  const { currentLessons, fetchChapterLessons, fetchChapterQuizInfo, isLoading } = useCourseStore();
+  const targetId = route.params?.moduleId || route.params?.chapterId;
+  const initialName = route.params?.moduleName || route.params?.chapterName || 'Module';
+  const initialHasQuiz = route.params?.hasQuiz;
+
+  const { currentModule, currentLessons, fetchModuleLessons, fetchModuleQuizInfo, isLoading } = useCourseStore();
   const [refreshing, setRefreshing] = useState(false);
   const [quizInfo, setQuizInfo] = useState<QuizInfo | null>(null);
 
-  useEffect(() => { loadLessons(); }, [chapterId]);
+  const moduleName = currentModule?.nom || initialName;
+  const packName = currentModule?.pack_nom || '';
+  const hasQuiz = currentModule?.has_quiz ?? initialHasQuiz ?? false;
+
+  useEffect(() => { loadLessons(); }, [targetId]);
 
   const loadLessons = async () => {
-    await fetchChapterLessons(chapterId);
-    if (hasQuiz) {
-      try {
-        const info = await fetchChapterQuizInfo(chapterId);
-        setQuizInfo(info);
-      } catch { setQuizInfo(null); }
+    if (!targetId) return;
+    try {
+      const data = await fetchModuleLessons(targetId);
+      if (data?.has_quiz) {
+        try {
+          const info = await fetchModuleQuizInfo(targetId);
+          setQuizInfo(info || (data.quiz ? {
+            id: data.quiz.id,
+            titre: data.quiz.titre,
+            best_score: data.quiz.best_score,
+            passed: data.quiz.passed,
+            attempts: data.quiz.attempts || 0,
+          } : null));
+        } catch { 
+          setQuizInfo(data.quiz || null); 
+        }
+      } else {
+        setQuizInfo(null);
+      }
+    } catch (e) {
+      console.error('Erreur chargement module:', e);
     }
   };
 
@@ -68,39 +90,74 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
 
   const completedLessons = currentLessons.filter(l => l.is_completed).length;
   const totalLessons = currentLessons.length;
-  const allDone = completedLessons === totalLessons && totalLessons > 0;
-  const fullyValidated = allDone && quizInfo?.passed;
+  const allDone = completedLessons >= totalLessons && totalLessons > 0;
+  const quizPassed = Boolean(quizInfo?.passed || currentModule?.quiz_passed);
+  const fullyValidated = !hasQuiz ? allDone : (allDone && quizPassed);
   const progress = totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0;
 
   const lessonTypeIcon = (lesson: any) =>
-    lesson.url_video ? 'videocam' : lesson.url_web ? 'globe' : 'document-text';
+    lesson.url_video || lesson.url_video_explication ? 'videocam' : lesson.url_web ? 'globe' : 'document-text';
 
   const lessonTypeColor = (lesson: any) =>
-    lesson.url_video ? '#2E6CB8' : lesson.url_web ? '#764ba2' : '#1A3A8F';
+    lesson.url_video || lesson.url_video_explication ? '#2E6CB8' : lesson.url_web ? '#764ba2' : '#1A3A8F';
 
   const lessonTypeLabel = (lesson: any) =>
-    lesson.url_video ? 'Vidéo' : lesson.url_web ? 'Cours web' : 'Texte';
+    lesson.url_video || lesson.url_video_explication ? '3 Parties (Théorie/Vidéo/Pratique)' : lesson.url_web ? 'Cours web' : 'Texte';
 
-  /* ── Quiz section ── */
-  const QuizSection = () => {
-    if (!hasQuiz) return null;
+  /* ── Section Quiz ou Validation sans Quiz ── */
+  const ModuleValidationSection = () => {
+    // Cas 1 : Le module n'a PAS de quiz
+    if (!hasQuiz) {
+      if (allDone) {
+        return (
+          <View style={[s.quizCard, s.quizCardSuccess]}>
+            <View style={[s.quizIconBox, { backgroundColor: 'rgba(34,197,94,0.15)' }]}>
+              <Ionicons name="checkmark-done-circle" size={32} color="#22C55E" />
+            </View>
+            <View style={s.quizBody}>
+              <Text style={s.quizTitle}>Module validé ✓</Text>
+              <Text style={s.quizSub}>
+                Toutes les leçons sont terminées. Ce module ne comporte pas de quiz, il est donc automatiquement validé et la suite est débloquée.
+              </Text>
+            </View>
+          </View>
+        );
+      }
 
-    if (quizInfo?.passed) {
+      return (
+        <View style={[s.quizCard, { backgroundColor: 'rgba(59,130,246,0.06)', borderColor: 'rgba(59,130,246,0.25)' }]}>
+          <View style={[s.quizIconBox, { backgroundColor: 'rgba(59,130,246,0.15)' }]}>
+            <Ionicons name="information-circle" size={28} color="#2563EB" />
+          </View>
+          <View style={s.quizBody}>
+            <Text style={[s.quizTitle, { color: '#1E40AF' }]}>Validation sans quiz</Text>
+            <Text style={[s.quizSub, { color: '#3B82F6' }]}>
+              Complétez les leçons restantes ({completedLessons}/{totalLessons}) pour valider automatiquement ce module.
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    // Cas 2 : Le module A un quiz
+    if (quizPassed) {
       return (
         <View style={[s.quizCard, s.quizCardSuccess]}>
           <View style={[s.quizIconBox, { backgroundColor: 'rgba(34,197,94,0.15)' }]}>
-            <Ionicons name="checkmark-circle" size={28} color="#22C55E" />
+            <Ionicons name="trophy" size={28} color="#22C55E" />
           </View>
           <View style={s.quizBody}>
-            <Text style={s.quizTitle}>Chapitre validé ✓</Text>
+            <Text style={s.quizTitle}>Module validé avec Quiz ✓</Text>
             <Text style={s.quizSub}>
-              Meilleure note : <Text style={{ fontWeight: '800', color: '#22C55E' }}>{quizInfo.best_score}/20</Text>
-              {'  '}·{'  '}{quizInfo.attempts} tentative{quizInfo.attempts > 1 ? 's' : ''}
+              {quizInfo?.best_score != null ? (
+                <>Meilleure note : <Text style={{ fontWeight: '800', color: '#22C55E' }}>{quizInfo.best_score}/20</Text>{'  '}·{'  '}</>
+              ) : null}
+              {quizInfo?.attempts ? `${quizInfo.attempts} tentative(s)` : 'Quiz réussi'}
             </Text>
           </View>
           <TouchableOpacity
             style={[s.quizBtn, { backgroundColor: 'rgba(34,197,94,0.12)', borderColor: 'rgba(34,197,94,0.30)' }]}
-            onPress={() => navigation.navigate('Quiz', { chapterId })}
+            onPress={() => navigation.navigate('Quiz', { moduleId: targetId, chapterId: targetId })}
           >
             <Text style={[s.quizBtnText, { color: '#16A34A' }]}>Refaire</Text>
           </TouchableOpacity>
@@ -108,7 +165,7 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
       );
     }
 
-    if (quizInfo && !quizInfo.passed) {
+    if (quizInfo && !quizInfo.passed && (quizInfo.attempts ?? 0) > 0) {
       return (
         <View style={[s.quizCard, s.quizCardWarning]}>
           <View style={[s.quizIconBox, { backgroundColor: 'rgba(239,68,68,0.12)' }]}>
@@ -123,7 +180,7 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
           </View>
           <TouchableOpacity
             style={[s.quizBtn, { backgroundColor: '#1A3A8F' }]}
-            onPress={() => navigation.navigate('Quiz', { chapterId })}
+            onPress={() => navigation.navigate('Quiz', { moduleId: targetId, chapterId: targetId })}
           >
             <Text style={[s.quizBtnText, { color: '#fff' }]}>Retenter</Text>
           </TouchableOpacity>
@@ -138,7 +195,7 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
             <Ionicons name="lock-closed" size={24} color="#94A3B8" />
           </View>
           <View style={s.quizBody}>
-            <Text style={[s.quizTitle, { color: '#94A3B8' }]}>Quiz verrouillé</Text>
+            <Text style={[s.quizTitle, { color: '#94A3B8' }]}>Quiz de fin de module</Text>
             <Text style={[s.quizSub, { color: '#CBD5E0' }]}>
               Terminez toutes les leçons · {completedLessons}/{totalLessons} complétées
             </Text>
@@ -153,12 +210,12 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
           <Ionicons name="help-circle" size={28} color="#F5A623" />
         </View>
         <View style={s.quizBody}>
-          <Text style={s.quizTitle}>Quiz disponible</Text>
-          <Text style={s.quizSub}>Toutes les leçons sont terminées !</Text>
+          <Text style={s.quizTitle}>Quiz de fin de module</Text>
+          <Text style={s.quizSub}>Toutes les leçons sont terminées ! Passez le quiz pour valider le module.</Text>
         </View>
         <TouchableOpacity
           style={[s.quizBtn, { backgroundColor: '#F5A623' }]}
-          onPress={() => navigation.navigate('Quiz', { chapterId })}
+          onPress={() => navigation.navigate('Quiz', { moduleId: targetId, chapterId: targetId })}
         >
           <Text style={[s.quizBtnText, { color: '#fff' }]}>Commencer</Text>
         </TouchableOpacity>
@@ -194,19 +251,19 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
             </View>
           </TouchableOpacity>
 
-          <Text style={s.headerLabel}>Chapitre</Text>
-          <Text style={s.headerTitle} numberOfLines={2}>{chapterName}</Text>
+          <Text style={s.headerLabel}>{packName ? `${packName} • ` : ''}Module</Text>
+          <Text style={s.headerTitle} numberOfLines={2}>{moduleName}</Text>
 
           {/* Pills */}
           <View style={s.statRow}>
             <View style={s.statPill}>
               <Ionicons name="book-outline" size={12} color="rgba(255,255,255,0.8)" />
-              <Text style={s.statPillText}>{totalLessons} leçons</Text>
+              <Text style={s.statPillText}>{totalLessons} cours / leçon{totalLessons > 1 ? 's' : ''}</Text>
             </View>
             {fullyValidated && (
               <View style={[s.statPill, { borderColor: 'rgba(74,222,128,0.35)', backgroundColor: 'rgba(74,222,128,0.1)' }]}>
                 <Ionicons name="checkmark-circle" size={12} color="#4ADE80" />
-                <Text style={[s.statPillText, { color: '#4ADE80' }]}>Chapitre validé</Text>
+                <Text style={[s.statPillText, { color: '#4ADE80' }]}>Module validé</Text>
               </View>
             )}
           </View>
@@ -236,60 +293,75 @@ export const ChapterLessonsScreen: React.FC<ChapterLessonsScreenProps> = ({ navi
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#1A3A8F" />}
           contentContainerStyle={s.listContent}
         >
-          {currentLessons.map((lesson, index) => (
-            <TouchableOpacity
-              key={lesson.id}
-              onPress={() => navigation.navigate('Lesson', { lessonId: lesson.id })}
-              activeOpacity={0.75}
-            >
-              <View style={s.lessonCard}>
-                {/* Numéro */}
-                <View style={s.lessonNumBox}>
-                  <Text style={s.lessonNum}>{index + 1}</Text>
-                </View>
-
-                {/* Type icon */}
-                <View style={[
-                  s.lessonIconBox,
-                  lesson.is_completed
-                    ? { backgroundColor: 'rgba(34,197,94,0.12)' }
-                    : { backgroundColor: `${lessonTypeColor(lesson)}12` },
-                ]}>
-                  {lesson.is_completed ? (
-                    <Ionicons name="checkmark" size={16} color="#22C55E" />
-                  ) : (
-                    <Ionicons name={lessonTypeIcon(lesson)} size={16} color={lessonTypeColor(lesson)} />
-                  )}
-                </View>
-
-                <View style={s.lessonBody}>
-                  <Text style={s.lessonTitle}>{lesson.titre}</Text>
-                  <View style={s.lessonMeta}>
-                    {lesson.duree_minutes > 0 && (
-                      <View style={s.metaItem}>
-                        <Ionicons name="time-outline" size={11} color="#7FA5D0" />
-                        <Text style={s.metaText}>{lesson.duree_minutes} min</Text>
-                      </View>
+          {currentLessons.map((lesson, index) => {
+            const isUnlocked = lesson.is_unlocked ?? (index === 0 || currentLessons[index - 1]?.is_completed);
+            return (
+              <TouchableOpacity
+                key={lesson.id}
+                onPress={() => {
+                  if (isUnlocked) {
+                    navigation.navigate('Lesson', { lessonId: lesson.id });
+                  }
+                }}
+                disabled={!isUnlocked}
+                activeOpacity={0.75}
+              >
+                <View style={[s.lessonCard, !isUnlocked && { opacity: 0.5 }]}>
+                  {/* Numéro */}
+                  <View style={[s.lessonNumBox, lesson.is_completed && { backgroundColor: 'rgba(34,197,94,0.12)' }]}>
+                    {lesson.is_completed ? (
+                      <Ionicons name="checkmark" size={14} color="#22C55E" />
+                    ) : (
+                      <Text style={s.lessonNum}>{index + 1}</Text>
                     )}
-                    <View style={s.metaItem}>
-                      <View style={[s.typeDot, { backgroundColor: lessonTypeColor(lesson) }]} />
-                      <Text style={[s.metaText, { color: lessonTypeColor(lesson) }]}>
-                        {lessonTypeLabel(lesson)}
-                      </Text>
+                  </View>
+
+                  {/* Type icon */}
+                  <View style={[
+                    s.lessonIconBox,
+                    lesson.is_completed
+                      ? { backgroundColor: 'rgba(34,197,94,0.12)' }
+                      : { backgroundColor: `${lessonTypeColor(lesson)}12` },
+                  ]}>
+                    <Ionicons 
+                      name={!isUnlocked ? 'lock-closed' : lessonTypeIcon(lesson)} 
+                      size={16} 
+                      color={!isUnlocked ? '#94A3B8' : (lesson.is_completed ? '#22C55E' : lessonTypeColor(lesson))} 
+                    />
+                  </View>
+
+                  <View style={s.lessonBody}>
+                    <Text style={[s.lessonTitle, !isUnlocked && { color: '#94A3B8' }]}>{lesson.titre}</Text>
+                    <View style={s.lessonMeta}>
+                      {lesson.duree_minutes > 0 && (
+                        <View style={s.metaItem}>
+                          <Ionicons name="time-outline" size={11} color="#7FA5D0" />
+                          <Text style={s.metaText}>{lesson.duree_minutes} min</Text>
+                        </View>
+                      )}
+                      <View style={s.metaItem}>
+                        <View style={[s.typeDot, { backgroundColor: lessonTypeColor(lesson) }]} />
+                        <Text style={[s.metaText, { color: lessonTypeColor(lesson) }]}>
+                          {lessonTypeLabel(lesson)}
+                        </Text>
+                      </View>
                     </View>
                   </View>
+
+                  {lesson.is_completed ? (
+                    <Ionicons name="checkmark-circle" size={20} color="#22C55E" />
+                  ) : isUnlocked ? (
+                    <Ionicons name="chevron-forward" size={18} color="#7FA5D0" />
+                  ) : (
+                    <Ionicons name="lock-closed" size={16} color="#CBD5E1" />
+                  )}
                 </View>
+              </TouchableOpacity>
+            );
+          })}
 
-                {lesson.is_completed
-                  ? <Ionicons name="checkmark-circle" size={20} color="#22C55E" />
-                  : <Ionicons name="chevron-forward" size={18} color="#7FA5D0" />
-                }
-              </View>
-            </TouchableOpacity>
-          ))}
-
-          {/* Quiz */}
-          <QuizSection />
+          {/* Validation & Quiz Section at the end of the module */}
+          <ModuleValidationSection />
 
           {/* Vide */}
           {currentLessons.length === 0 && !isLoading && (

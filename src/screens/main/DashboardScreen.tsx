@@ -17,6 +17,7 @@ import { useReferralStore } from '../../store/referralStore';
 import { useTrialStore } from '../../store/trialStore';
 import { TrialBanner } from '../../components/TrialBanner';
 import { ActivateAccountModal } from '../../components/ActivateAccountModal';
+import { FiveInstallmentsCard } from '../../components/FiveInstallmentsCard';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 const { width: W, height: H } = Dimensions.get('window');
@@ -55,7 +56,17 @@ const AFRICA_DOTS: [number, number][] = [
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, onActivatePress }) => {
   const { user, refreshProfile }                                           = useAuthStore();
-  const { soldeFcfa, formations, totalFormations, fetchBalance }           = useWalletStore();
+  const {
+    points,
+    soldeFcfa,
+    equivalentFcfa,
+    tauxConversion,
+    installments,
+    formations,
+    totalFormations,
+    fetchBalance,
+    fetchInstallments,
+  } = useWalletStore();
   const { myPacks, recommendedPacks, fetchMyPacks, fetchRecommendedPacks } = useCourseStore();
   const { directFilleuls, fetchStats, myCode, referralLink, shareMessage, fetchMyCode } = useReferralStore();
   const { accountActivated, trialExpired, syncWithServer }                 = useTrialStore();
@@ -94,6 +105,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
     try {
       await Promise.all([
         fetchBalance(),
+        fetchInstallments(),
         fetchMyPacks(),
         fetchRecommendedPacks(),
         fetchStats(),
@@ -188,12 +200,22 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
               <View style={{ flex: 1, zIndex: 1 }}>
                 <Text style={s.greeting}>Bienvenue,</Text>
                 <Text style={s.userName}>{user?.prenom} {user?.nom}</Text>
-                {user?.ville ? (
-                  <View style={s.locationRow}>
-                    <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.50)" />
-                    <Text style={s.locationText}>{user.ville}</Text>
-                  </View>
-                ) : null}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                  {user?.ville ? (
+                    <View style={s.locationRow}>
+                      <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.50)" />
+                      <Text style={s.locationText}>{user.ville}</Text>
+                    </View>
+                  ) : null}
+                  {(user?.ecole_partenaire || user?.partner?.nom) ? (
+                    <View style={s.schoolRow}>
+                      <Ionicons name="business" size={12} color="#F5A623" />
+                      <Text style={s.schoolText} numberOfLines={1}>
+                        {user?.ecole_partenaire || user?.partner?.nom}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </View>
 
               {/* Avatar animé */}
@@ -215,18 +237,24 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
 
             {/* Citation */}
             <View style={s.quoteBox}>
-              <Ionicons name="chatbox-outline" size={14} color="rgba(255,255,255,0.45)" style={{ marginRight: 8, marginTop: 1 }} />
+              <Ionicons name="chatbox-outline" size={14} color="rgba(255,255,255,0.45)" style={{ marginRight: 8, marginTop: 2 }} />
               <View style={{ flex: 1 }}>
-                <Text style={s.quoteText}>"{currentQuote.text}"</Text>
-                <Text style={s.quoteAuthor}>— {currentQuote.author}</Text>
+                <Text style={s.quoteText} numberOfLines={2}>"{currentQuote?.text}"</Text>
+                <Text style={s.quoteAuthor}>— {currentQuote?.author}</Text>
               </View>
             </View>
 
-            {/* Points badge */}
-            <View style={s.pointsBadge}>
-              <Ionicons name="wallet-outline" size={13} color="#F5A623" />
-              <Text style={s.pointsText}>{soldeFcfa?.toLocaleString('fr-FR') || 0} FCFA</Text>
-            </View>
+            {/* Points badge cliquable */}
+            <TouchableOpacity
+              style={s.pointsBadge}
+              onPress={() => navigation.navigate('Wallet')}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="wallet-outline" size={13} color="#F59E0B" />
+              <Text style={s.pointsText}>{points?.toLocaleString('fr-FR') || 0} points</Text>
+              <Text style={s.pointsEquivalent}>{equivalentFcfa?.toLocaleString('fr-FR') || 0} FCFA</Text>
+              <Ionicons name="chevron-forward" size={12} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
           </LinearGradient>
 
           {/* ── Liseré bleu vif ── */}
@@ -244,26 +272,44 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
               </View>
             )}
 
-            {/* ── SECTION : Actions rapides Wallet ─────── */}
+            {/* ── SECTION : Actions rapides Wallet & Tranches ─────── */}
             <View style={s.walletRow}>
+              <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Installments')} activeOpacity={0.8}>
+                <LinearGradient colors={['#1E40AF', '#2E6CB8']} style={s.walletBtnGrad}>
+                  <Ionicons name="layers-outline" size={20} color="#fff" />
+                  <Text style={s.walletBtnText}>5 Tranches</Text>
+                </LinearGradient>
+              </TouchableOpacity>
               <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Deposit')} activeOpacity={0.8}>
-                <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.walletBtnGrad}>
-                  <Ionicons name="add-circle-outline" size={22} color="#fff" />
+                <LinearGradient colors={['#0D2060', '#1A3A8F']} style={s.walletBtnGrad}>
+                  <Ionicons name="add-circle-outline" size={20} color="#fff" />
                   <Text style={s.walletBtnText}>Dépôt</Text>
                 </LinearGradient>
               </TouchableOpacity>
               <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Packs')} activeOpacity={0.8}>
-                <LinearGradient colors={['#0D2060', '#1A3A8F']} style={s.walletBtnGrad}>
-                  <Ionicons name="school-outline" size={22} color="#fff" />
+                <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.walletBtnGrad}>
+                  <Ionicons name="school-outline" size={20} color="#fff" />
                   <Text style={s.walletBtnText}>Formations</Text>
                 </LinearGradient>
               </TouchableOpacity>
               <TouchableOpacity style={s.walletBtn} onPress={() => navigation.navigate('Referral')} activeOpacity={0.8}>
                 <LinearGradient colors={['#2E6CB8', '#4A90D9']} style={s.walletBtnGrad}>
-                  <Ionicons name="people-outline" size={22} color="#fff" />
+                  <Ionicons name="people-outline" size={20} color="#fff" />
                   <Text style={s.walletBtnText}>Parrainage</Text>
                 </LinearGradient>
               </TouchableOpacity>
+            </View>
+
+            {/* ── SECTION : Échéancier 5 Tranches Widget ─────── */}
+            <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+              <FiveInstallmentsCard
+                installments={installments}
+                points={points}
+                soldeFcfa={soldeFcfa}
+                tauxConversion={tauxConversion}
+                onNavigateDeposit={() => navigation.navigate('Deposit')}
+                onNavigateInstallments={() => navigation.navigate('Installments')}
+              />
             </View>
 
             {/* ── SECTION : Stats ───────────────────────── */}
@@ -292,8 +338,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
                 <View style={[s.statIconBox, { backgroundColor: 'rgba(46,108,184,0.10)' }]}>
                   <Ionicons name="wallet" size={20} color="#2E6CB8" />
                 </View>
-                <Text style={[s.statValue, { fontSize: 14 }]}>{soldeFcfa?.toLocaleString('fr-FR') || 0}</Text>
-                <Text style={s.statLabel}>FCFA</Text>
+                <Text style={[s.statValue, { fontSize: 14 }]}>{points?.toLocaleString('fr-FR') || 0}</Text>
+                <Text style={s.statLabel}>points</Text>
               </TouchableOpacity>
             </View>
 
@@ -591,6 +637,17 @@ const s = StyleSheet.create({
     fontSize: 12,
     color: 'rgba(255,255,255,0.45)',
   },
+  schoolRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(245,166,35,0.15)',
+    paddingHorizontal: 8, paddingVertical: 2,
+    borderRadius: 8,
+  },
+  schoolText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#F5A623',
+  },
 
   /* Avatar */
   avatarRing: {
@@ -636,6 +693,9 @@ const s = StyleSheet.create({
   },
   pointsText: {
     fontSize: 13, fontWeight: '700', color: '#F5A623',
+  },
+  pointsEquivalent: {
+    fontSize: 10, color: 'rgba(255,255,255,0.65)',
   },
 
   /* Liseré */

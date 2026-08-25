@@ -131,27 +131,39 @@ export const PackModulesScreen: React.FC<PackModulesScreenProps> = ({ navigation
           >
             {currentModules.map((module, index) => {
               const color = getModuleColor(module.type);
+              const totalLessons = module.lessons_count ?? 0;
+              const completedLessons = module.completed_count ?? 0;
+              const isCompleted = module.is_completed;
+              const isUnlocked = module.is_unlocked;
+
               return (
                 <View key={module.id}>
                   <TouchableOpacity
                     onPress={() => {
-                      if (module.is_unlocked) {
-                        navigation.navigate('ModuleChapters', {
+                      if (isUnlocked) {
+                        navigation.navigate('ChapterLessons', {
+                          chapterId: module.id,
+                          chapterName: module.nom,
                           moduleId: module.id,
                           moduleName: module.nom,
+                          hasQuiz: module.has_quiz,
                         });
                       }
                     }}
-                    disabled={!module.is_unlocked}
+                    disabled={!isUnlocked}
                     activeOpacity={0.75}
                   >
-                    <View style={[s.moduleCard, !module.is_unlocked && s.moduleCardLocked]}>
+                    <View style={[s.moduleCard, !isUnlocked && s.moduleCardLocked]}>
                       {/* Left accent bar */}
-                      <View style={[s.moduleAccent, { backgroundColor: color }]} />
+                      <View style={[s.moduleAccent, { backgroundColor: isCompleted ? '#22C55E' : color }]} />
 
                       {/* Number badge */}
-                      <View style={[s.numberBadge, { backgroundColor: `${color}20`, borderColor: `${color}40` }]}>
-                        <Text style={[s.numberText, { color }]}>{index + 1}</Text>
+                      <View style={[s.numberBadge, { backgroundColor: isCompleted ? 'rgba(34,197,94,0.15)' : `${color}20`, borderColor: isCompleted ? '#22C55E' : `${color}40` }]}>
+                        {isCompleted ? (
+                          <Ionicons name="checkmark" size={20} color="#22C55E" />
+                        ) : (
+                          <Text style={[s.numberText, { color }]}>{index + 1}</Text>
+                        )}
                       </View>
 
                       <View style={s.moduleBody}>
@@ -161,11 +173,18 @@ export const PackModulesScreen: React.FC<PackModulesScreenProps> = ({ navigation
                           </View>
                           <View style={s.moduleInfo}>
                             <Text style={s.moduleName} numberOfLines={1}>{module.nom}</Text>
-                            <View style={[s.typeBadge, { backgroundColor: `${color}15` }]}>
-                              <Text style={[s.typeText, { color }]}>{module.type}</Text>
+                            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                              <View style={[s.typeBadge, { backgroundColor: `${color}15` }]}>
+                                <Text style={[s.typeText, { color }]}>{module.type}</Text>
+                              </View>
+                              {isCompleted && (
+                                <View style={[s.typeBadge, { backgroundColor: 'rgba(34,197,94,0.15)' }]}>
+                                  <Text style={[s.typeText, { color: '#16A34A', fontWeight: '800' }]}>Validé ✓</Text>
+                                </View>
+                              )}
                             </View>
                           </View>
-                          {!module.is_unlocked ? (
+                          {!isUnlocked ? (
                             <View style={s.lockBox}>
                               <Ionicons name="lock-closed" size={14} color="#7FA5D0" />
                             </View>
@@ -176,60 +195,56 @@ export const PackModulesScreen: React.FC<PackModulesScreenProps> = ({ navigation
                           )}
                         </View>
 
-                        {module.description && (
+                        {module.description ? (
                           <Text style={s.moduleDescription} numberOfLines={2}>
                             {module.description}
                           </Text>
-                        )}
+                        ) : null}
 
                         <View style={s.moduleFooter}>
                           <View style={s.footerItem}>
                             <Ionicons name="book-outline" size={12} color="#7FA5D0" />
-                            <Text style={s.footerText}>{module.chapters_count || 0} chapitres</Text>
+                            <Text style={s.footerText}>
+                              {totalLessons} cours / leçon{totalLessons > 1 ? 's' : ''}
+                            </Text>
                           </View>
-                          {module.is_unlocked && (
-                            <View style={s.unlockedBadge}>
-                              <Ionicons name="checkmark-circle" size={12} color="#34D399" />
-                              <Text style={s.unlockedText}>Déverrouillé</Text>
+
+                          {module.has_quiz ? (
+                            <View style={s.footerItem}>
+                              <Ionicons
+                                name={module.quiz_passed ? 'trophy' : 'help-circle-outline'}
+                                size={12}
+                                color={module.quiz_passed ? '#22C55E' : '#F5A623'}
+                              />
+                              <Text style={[s.footerText, { color: module.quiz_passed ? '#16A34A' : '#F5A623', fontWeight: '700' }]}>
+                                {module.quiz_passed ? 'Quiz validé' : 'Quiz de fin'}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View style={s.footerItem}>
+                              <Ionicons name="flash-outline" size={12} color="#3B82F6" />
+                              <Text style={[s.footerText, { color: '#2563EB', fontWeight: '600' }]}>
+                                Validation sans quiz
+                              </Text>
+                            </View>
+                          )}
+
+                          {isUnlocked && (
+                            <View style={[s.unlockedBadge, isCompleted && { backgroundColor: 'rgba(34,197,94,0.15)' }]}>
+                              <Ionicons
+                                name={isCompleted ? 'checkmark-circle' : 'time-outline'}
+                                size={12}
+                                color={isCompleted ? '#22C55E' : '#3B82F6'}
+                              />
+                              <Text style={[s.unlockedText, isCompleted && { color: '#16A34A' }]}>
+                                {isCompleted ? 'Terminé' : `${completedLessons}/${totalLessons}`}
+                              </Text>
                             </View>
                           )}
                         </View>
                       </View>
                     </View>
                   </TouchableOpacity>
-
-                  {/* Chapters preview */}
-                  {module.is_unlocked && module.chapters && module.chapters.length > 0 && (
-                    <View style={s.chaptersWrap}>
-                      <View style={s.chaptersConnector} />
-                      <View style={s.chaptersInner}>
-                        <Text style={s.chaptersTitle}>Chapitres disponibles</Text>
-                        {module.chapters.map((chapter: any, ci: number) => (
-                          <View key={chapter.id} style={s.chapterRow}>
-                            <View style={[
-                              s.chapterDot,
-                              chapter.is_unlocked ? s.chapterDotOn : s.chapterDotOff,
-                            ]} />
-                            <View style={s.chapterInfo}>
-                              <Text style={s.chapterName} numberOfLines={1}>{chapter.nom}</Text>
-                              <View style={s.chapterMeta}>
-                                <Text style={s.chapterMetaText}>{chapter.lessons_count} leçons</Text>
-                                {chapter.completed_count > 0 && (
-                                  <Text style={s.chapterProgress}>
-                                    • {chapter.completed_count}/{chapter.lessons_count} complétées
-                                  </Text>
-                                )}
-                              </View>
-                            </View>
-                            {chapter.is_unlocked
-                              ? <Ionicons name="checkmark-circle" size={18} color="#34D399" />
-                              : <Ionicons name="lock-closed" size={14} color="#7FA5D0" />
-                            }
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                  )}
                 </View>
               );
             })}

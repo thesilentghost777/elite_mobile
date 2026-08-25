@@ -185,6 +185,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const menuItems = [
+    { icon: 'layers', label: 'Mes 5 Tranches de Paiement', screen: 'Installments', color: '#1E40AF' },
     { icon: 'receipt', label: 'Historique transactions', screen: 'Transactions', color: '#2E6CB8' },
     { icon: 'people', label: 'Mes Invitations', screen: 'Referral', color: '#764ba2' },
     { icon: 'briefcase', label: 'Offres d\'emploi & Concours', screen: 'Jobs', color: '#F5A623' },
@@ -247,6 +248,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                 <Text style={s.infoPillText}>{user?.ville}</Text>
               </View>
             </View>
+
+            {(user?.ecole_partenaire || user?.partner?.nom) ? (
+              <View style={s.schoolBadge}>
+                <View style={s.schoolIconCircle}>
+                  <Ionicons name="business" size={14} color="#F5A623" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.schoolBadgeLabel}>École / Centre partenaire</Text>
+                  <Text style={s.schoolBadgeName} numberOfLines={1}>
+                    {user?.ecole_partenaire || user?.partner?.nom}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
 
             {user?.profile_chosen && (
               <View style={s.careerPill}>
@@ -499,6 +514,21 @@ const s = StyleSheet.create({
     borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
   },
   infoPillText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.80)' },
+
+  schoolBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: 'rgba(245,166,35,0.12)',
+    borderWidth: 1, borderColor: 'rgba(245,166,35,0.30)',
+    borderRadius: 12, padding: 10,
+    width: '100%', marginBottom: 10, zIndex: 1,
+  },
+  schoolIconCircle: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: 'rgba(245,166,35,0.20)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  schoolBadgeLabel: { fontSize: 10, color: 'rgba(255,255,255,0.60)', marginBottom: 2, fontWeight: '500' },
+  schoolBadgeName: { fontSize: 13, fontWeight: '700', color: '#F5A623' },
 
   careerPill: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

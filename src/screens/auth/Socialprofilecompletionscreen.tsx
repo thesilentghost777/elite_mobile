@@ -1,5 +1,4 @@
-// screens/auth/SocialProfileCompletionScreen.tsx
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
@@ -25,6 +24,11 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
   const { user, updateUser } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [errors,  setErrors]  = useState<Record<string, string>>({});
+  const [codeChecking, setCodeChecking] = useState(false);
+  const [codeInfo, setCodeInfo] = useState<{ valid: boolean; label?: string; message?: string } | null>(null);
+
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const latestCodeRef = useRef<string>('');
 
   const [form, setForm] = useState({
     nom:                   user?.nom    || '',
@@ -38,9 +42,64 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
   const [showPwd,  setShowPwd]  = useState(false);
   const [showPwd2, setShowPwd2] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
+
   const update = (key: string, val: string) => {
     setForm(f => ({ ...f, [key]: val }));
     if (errors[key]) setErrors(e => ({ ...e, [key]: '' }));
+  };
+
+  const handleCodeChange = (val: string) => {
+    const code = val.toUpperCase().trim();
+    update('referral_code', code);
+    latestCodeRef.current = code;
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    if (!code) {
+      setCodeInfo(null);
+      setCodeChecking(false);
+      return;
+    }
+
+    if (code.length >= 3) {
+      setCodeChecking(true);
+      debounceTimerRef.current = setTimeout(async () => {
+        try {
+          const res = await api.checkReferralCode(code);
+          if (latestCodeRef.current !== code) return;
+          if (res.data?.data?.valid) {
+            setCodeInfo({ valid: true, label: res.data.data.label });
+            if (errors.referral_code) setErrors(e => ({ ...e, referral_code: '' }));
+          } else {
+            setCodeInfo({ valid: false, message: res.data?.data?.message || 'Code invalide ou centre introuvable' });
+          }
+        } catch (e: any) {
+          if (latestCodeRef.current !== code) return;
+          const msg = e?.response?.data?.data?.message || e?.response?.data?.message;
+          if (msg) {
+            setCodeInfo({ valid: false, message: msg });
+          } else if (e?.message?.includes('Network') || !e.response) {
+            setCodeInfo({ valid: false, message: 'Erreur réseau : impossible de vérifier le code' });
+          } else {
+            setCodeInfo({ valid: false, message: 'Code invalide ou centre introuvable' });
+          }
+        } finally {
+          if (latestCodeRef.current === code) {
+            setCodeChecking(false);
+          }
+        }
+      }, 350);
+    } else {
+      setCodeInfo(null);
+      setCodeChecking(false);
+    }
   };
 
   const validate = () => {
@@ -49,6 +108,11 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
     if (!form.prenom.trim())   e.prenom          = 'Prénom requis';
     if (!form.dernier_diplome) e.dernier_diplome = 'Niveau requis';
     if (!form.ville.trim())    e.ville           = 'Ville requise';
+    if (!form.referral_code.trim()) {
+      e.referral_code = 'Code de parrainage ou centre partenaire obligatoire';
+    } else if (codeInfo && !codeInfo.valid) {
+      e.referral_code = codeInfo.message || 'Code invalide ou centre introuvable';
+    }
     if (form.password && form.password.length < 6)
       e.password = 'Minimum 6 caractères';
     if (form.password && form.password !== form.password_confirmation)
@@ -58,14 +122,49 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
   };
 
   const handleSubmit = async () => {
-    if (!validate() || loading) return;
+    if (loading) return;
+
+    const refCode = form.referral_code.trim().toUpperCase();
+    if (!refCode) {
+      setErrors(e => ({ ...e, referral_code: 'Code de parrainage ou centre partenaire obligatoire' }));
+      return;
+    }
+
+    if (!codeInfo || !codeInfo.valid) {
+      setLoading(true);
+      try {
+        const res = await api.checkReferralCode(refCode);
+        if (!res.data?.data?.valid) {
+          setErrors(e => ({ ...e, referral_code: res.data?.data?.message || 'Code invalide ou centre introuvable' }));
+          setLoading(false);
+          return;
+        }
+        setCodeInfo({ valid: true, label: res.data.data.label });
+      } catch (err: any) {
+        const msg = err?.response?.data?.data?.message || err?.response?.data?.message || 'Code invalide ou centre introuvable';
+        setErrors(e => ({ ...e, referral_code: msg }));
+        setLoading(false);
+        return;
+      }
+    }
+
+    if (!validate()) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-      const payload: any = { ...form };
-      if (!payload.referral_code)   payload.referral_code = 'ELITE2026';
-      if (!payload.password) {
-        delete payload.password;
-        delete payload.password_confirmation;
+      const payload: any = {
+        nom: form.nom.trim(),
+        prenom: form.prenom.trim(),
+        dernier_diplome: form.dernier_diplome,
+        ville: form.ville.trim(),
+        referral_code: refCode,
+      };
+      if (form.password) {
+        payload.password = form.password;
+        payload.password_confirmation = form.password_confirmation;
       }
 
       const response = await api.completeSocialProfile(payload);
@@ -180,27 +279,45 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
           {errors.ville ? <Text style={s.error}>{errors.ville}</Text> : null}
 
           {/* ── Code de parrainage ── */}
-          <Text style={[s.label, { marginTop: SPACING.md }]}>Code de parrainage</Text>
-          <View style={s.inputWrap}>
+          <Text style={[s.label, { marginTop: SPACING.md }]}>
+            Code de parrainage / Centre partenaire <Text style={{ color: '#EF4444' }}>*</Text>
+          </Text>
+          <View style={[s.inputWrap, (errors.referral_code || (codeInfo && !codeInfo.valid)) && { borderColor: '#EF4444' }]}>
             <Ionicons name="people-outline" size={18} color="#9CA3AF" style={s.inputIcon} />
             <TextInput
               style={s.input}
               value={form.referral_code}
-              onChangeText={v => update('referral_code', v.toUpperCase())}
-              placeholder="Laisser vide = ELITE2026"
+              onChangeText={handleCodeChange}
+              placeholder="Ex: CFPAM-DLA ou code parrain"
               placeholderTextColor="#9CA3AF"
               autoCapitalize="characters"
               editable={!loading}
             />
+            {codeChecking ? (
+              <ActivityIndicator size="small" color={COLORS.primary} style={{ marginRight: 12 }} />
+            ) : form.referral_code ? (
+              <TouchableOpacity onPress={() => { update('referral_code', ''); setCodeInfo(null); }} style={s.eyeBtn}>
+                <Ionicons name="close-circle-outline" size={18} color="#9CA3AF" />
+              </TouchableOpacity>
+            ) : null}
           </View>
-          <TouchableOpacity
-            style={s.noCodeBtn}
-            onPress={() => update('referral_code', '')}
-            disabled={loading}
-          >
-            <Ionicons name="help-circle-outline" size={16} color={COLORS.primary} />
-            <Text style={s.noCodeText}>Je n'ai pas de code parrain</Text>
-          </TouchableOpacity>
+
+          {codeInfo?.valid && (
+            <View style={s.successRow}>
+              <Ionicons name="checkmark-circle" size={15} color="#16803C" />
+              <Text style={s.successText}>{codeInfo.label}</Text>
+            </View>
+          )}
+
+          {codeInfo && !codeInfo.valid && (
+            <Text style={s.error}>{codeInfo.message || 'Code invalide ou centre introuvable'}</Text>
+          )}
+
+          {errors.referral_code ? <Text style={s.error}>{errors.referral_code}</Text> : null}
+
+          <Text style={s.hintText}>
+            Renseignez le code fourni par votre centre de formation partenaire ou votre parrain.
+          </Text>
 
           {/* ── Mot de passe (optionnel) ── */}
           <Text style={[s.label, { marginTop: SPACING.md }]}>
@@ -302,6 +419,9 @@ const s = StyleSheet.create({
   diplomeTextActive: { color: '#fff' },
   noCodeBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
   noCodeText:        { fontSize: 13, color: COLORS.primary, fontWeight: '500' },
+  successRow:        { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, backgroundColor: '#EDFDF2', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#B7F4C9' },
+  successText:       { fontSize: 12, fontWeight: '700', color: '#16803C' },
+  hintText:          { fontSize: 11, color: '#6B7280', marginTop: 4, lineHeight: 16 },
   btnPrimary:        { flexDirection: 'row', backgroundColor: COLORS.primary, borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', marginTop: 28, marginBottom: 24 },
   btnPrimaryText:    { fontSize: 16, fontWeight: '600', color: '#fff' },
 });

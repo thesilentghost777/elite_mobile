@@ -10,6 +10,7 @@ import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { AlertModal } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
 import { useWalletStore } from '../../store/walletStore';
+import { useAuthStore } from '../../store/authStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 const { width: W, height: H } = Dimensions.get('window');
@@ -25,8 +26,6 @@ const AFRICA_DOTS: [number, number][] = [
   [3,6],[4,6],[5,6],[3,7],[4,7],[5,7],[4,8],[5,8],[4,9],
 ];
 
-const PACK_PRICE_FCFA = 10000;
-
 const FEATURES = [
   { icon: 'book-outline',            label: 'Accès à tous les cours du pack' },
   { icon: 'infinite',                label: 'Aucune limite de temps' },
@@ -36,26 +35,79 @@ const FEATURES = [
 
 export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation, route }) => {
   const { packId } = route.params;
+  const { user } = useAuthStore();
   const { currentPack, isLoading, fetchPackDetails } = useCourseStore();
-  const { purchasePackWithBalance, soldeFcfa, fetchBalance } = useWalletStore();
+  const { purchasePackWithBalance, points, equivalentFcfa, fetchBalance } = useWalletStore();
   const [purchasing, setPurchasing] = useState(false);
   const [alert, setAlert] = useState<{
     visible: boolean; type: 'success' | 'error'; title: string; message: string;
   }>({ visible: false, type: 'error', title: '', message: '' });
 
+  const isPartnerStudent = Boolean(user?.partner_id || user?.partner || user?.ecole_partenaire);
+  const schoolName = user?.ecole_partenaire || user?.partner?.nom;
+
   useEffect(() => { fetchPackDetails(packId); fetchBalance(); }, [packId]);
 
   const handlePurchase = async () => {
-    if (soldeFcfa < PACK_PRICE_FCFA) {
+    if (!currentPack) return;
+
+    if (isPartnerStudent) {
+      Alert.alert(
+        'Accès à la formation',
+        `Débloquer la formation "${currentPack.nom}" ?`,
+        [
+          { text: 'Annuler', style: 'cancel' },
+          {
+            text: 'Accéder',
+            onPress: async () => {
+              setPurchasing(true);
+              try {
+                const result = await purchasePackWithBalance(packId);
+                if (result?.success) {
+                  setAlert({
+                    visible: true,
+                    type: 'success',
+                    title: 'Formation débloquée !',
+                    message: result.message || 'Votre formation est maintenant accessible sans restriction.',
+                  });
+                } else {
+                  setAlert({
+                    visible: true,
+                    type: 'error',
+                    title: 'Erreur',
+                    message: result?.message || 'Une erreur est survenue.',
+                  });
+                }
+              } catch (error: any) {
+                setAlert({
+                  visible: true,
+                  type: 'error',
+                  title: 'Erreur',
+                  message: error?.response?.data?.message || 'Impossible d\'accéder à la formation.',
+                });
+              } finally {
+                setPurchasing(false);
+              }
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    const priceFcfa = Number((currentPack as any)?.prix_fcfa ?? 0);
+    const fcfaPerPoint = points > 0 ? equivalentFcfa / points : 1;
+    const requiredPoints = Math.ceil(priceFcfa / Math.max(1, fcfaPerPoint));
+    if (points < requiredPoints) {
       setAlert({
         visible: true, type: 'error', title: 'Solde insuffisant',
-        message: `Votre solde est de ${soldeFcfa.toLocaleString()} FCFA. Il vous faut ${PACK_PRICE_FCFA.toLocaleString()} FCFA pour acheter ce pack.`,
+        message: `Votre solde est de ${points.toLocaleString()} points. Il vous faut ${requiredPoints.toLocaleString()} points pour acheter ce pack.`,
       });
       return;
     }
     Alert.alert(
       'Confirmer l\'achat',
-      `Êtes-vous sûr de vouloir acheter ce pack pour ${PACK_PRICE_FCFA.toLocaleString()} FCFA ?`,
+      `Êtes-vous sûr de vouloir acheter ce pack pour ${priceFcfa.toLocaleString()} FCFA ?`,
       [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Confirmer', onPress: async () => {
@@ -64,7 +116,7 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
             const result = await purchasePackWithBalance(packId);
             if (result?.success) {
               setAlert({ visible: true, type: 'success', title: 'Achat réussi !',
-                message: `Votre formation est maintenant accessible. Nouveau solde : ${result.data?.nouveau_solde?.toLocaleString() ?? ''} FCFA.` });
+                message: `Votre formation est maintenant accessible. Nouveau solde : ${result.data?.nouveau_solde?.toLocaleString() ?? ''} points.` });
             } else {
               setAlert({ visible: true, type: 'error', title: 'Échec de l\'achat',
                 message: result?.message || 'Une erreur est survenue.' });
@@ -77,8 +129,6 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
       ]
     );
   };
-
-  const soldeInsuffisant = soldeFcfa < PACK_PRICE_FCFA;
 
   if (isLoading || !currentPack) {
     return (
@@ -104,6 +154,10 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
       </SafeAreaProvider>
     );
   }
+
+  const priceFcfa = Number((currentPack as any)?.prix_fcfa ?? 0);
+  const fcfaPerPoint = points > 0 ? equivalentFcfa / points : 1;
+  const soldeInsuffisant = !isPartnerStudent && points < Math.ceil(priceFcfa / Math.max(1, fcfaPerPoint));
 
   return (
     <SafeAreaProvider>
@@ -142,7 +196,7 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
             {/* Prix badge */}
             <View style={s.priceBadge}>
               <Ionicons name="pricetag" size={14} color="#F5A623" />
-              <Text style={s.priceBadgeText}>{PACK_PRICE_FCFA.toLocaleString()} FCFA</Text>
+              <Text style={s.priceBadgeText}>{priceFcfa.toLocaleString()} FCFA</Text>
             </View>
           </LinearGradient>
 
@@ -152,30 +206,45 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
           {/* ── CARTE BLANCHE ── */}
           <View style={s.whiteCard}>
 
-            {/* Solde wallet */}
+            {/* Solde wallet ou statut partenaire */}
             <View style={s.section}>
-              <View style={[s.walletBox, soldeInsuffisant && s.walletBoxWarn]}>
-                <Ionicons
-                  name={soldeInsuffisant ? 'warning' : 'wallet'}
-                  size={20}
-                  color={soldeInsuffisant ? '#f59e0b' : '#1A3A8F'}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={s.walletLabel}>Votre solde actuel</Text>
-                  <Text style={[s.walletValue, soldeInsuffisant && { color: '#f59e0b' }]}>
-                    {soldeFcfa.toLocaleString()} FCFA
-                    {soldeInsuffisant ? '  — insuffisant' : ''}
-                  </Text>
-                </View>
-                {!soldeInsuffisant && (
-                  <View style={s.walletOkDot}>
+              {isPartnerStudent ? (
+                <View style={[s.walletBox, { borderColor: 'rgba(245,166,35,0.40)', backgroundColor: 'rgba(245,166,35,0.08)' }]}>
+                  <Ionicons name="business" size={20} color="#F5A623" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.walletLabel}>Formation Partenaire</Text>
+                    <Text style={[s.walletValue, { color: '#0A1535' }]}>
+                      {schoolName ? `École : ${schoolName}` : 'Accès partenaire direct'}
+                    </Text>
+                  </View>
+                  <View style={[s.walletOkDot, { backgroundColor: '#F5A623' }]}>
                     <Ionicons name="checkmark" size={14} color="#fff" />
                   </View>
-                )}
-              </View>
+                </View>
+              ) : (
+                <View style={[s.walletBox, soldeInsuffisant && s.walletBoxWarn]}>
+                  <Ionicons
+                    name={soldeInsuffisant ? 'warning' : 'wallet'}
+                    size={20}
+                    color={soldeInsuffisant ? '#f59e0b' : '#1A3A8F'}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.walletLabel}>Votre solde actuel</Text>
+                    <Text style={[s.walletValue, soldeInsuffisant && { color: '#f59e0b' }]}>
+                      {points.toLocaleString()} points ({equivalentFcfa.toLocaleString()} FCFA)
+                      {soldeInsuffisant ? '  — insuffisant' : ''}
+                    </Text>
+                  </View>
+                  {!soldeInsuffisant && (
+                    <View style={s.walletOkDot}>
+                      <Ionicons name="checkmark" size={14} color="#fff" />
+                    </View>
+                  )}
+                </View>
+              )}
 
               {/* Recharge CTA */}
-              {soldeInsuffisant && (
+              {!isPartnerStudent && soldeInsuffisant && (
                 <TouchableOpacity style={s.rechargeBtn} onPress={() => navigation.navigate('Wallet')} activeOpacity={0.8}>
                   <LinearGradient colors={['#FF6B35', '#F7931E']} style={s.rechargeBtnGrad}>
                     <Ionicons name="add-circle-outline" size={18} color="#fff" />
@@ -203,8 +272,8 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
                   <View style={[s.statIconBox, { backgroundColor: 'rgba(245,166,35,0.12)' }]}>
                     <Ionicons name="document-text" size={20} color="#F5A623" />
                   </View>
-                  <Text style={s.statValue}>{(currentPack as any).total_chapters || 0}</Text>
-                  <Text style={s.statLabel}>Chapitres</Text>
+                  <Text style={s.statValue}>{(currentPack as any).total_lessons || 0}</Text>
+                  <Text style={s.statLabel}>Cours</Text>
                 </View>
                 <View style={s.statDivider} />
                 <View style={s.statBox}>
@@ -258,15 +327,58 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
 
             <View style={s.sep} />
 
-            {/* CTA Achat */}
+            {/* ── Option : Paiement échelonné en 5 Tranches ── */}
+            {!isPartnerStudent && (
+              <>
+                <View style={s.section}>
+                  <View style={s.tranchesOptionCard}>
+                    <View style={s.tranchesTopRow}>
+                      <View style={s.tranchesIconWrap}>
+                        <Ionicons name="layers" size={20} color="#1E40AF" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.tranchesCardTitle}>Paiement échelonné en 5 Tranches</Text>
+                        <Text style={s.tranchesCardSub}>
+                          Ce pack correspond à la <Text style={{ fontWeight: '800', color: '#1E40AF' }}>Tranche 3 ({priceFcfa.toLocaleString()} FCFA)</Text>
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={s.tranchesCardDesc}>
+                      Vous pouvez régler votre formation tranche par tranche ou utiliser un code caisse de votre centre de formation.
+                    </Text>
+
+                    <TouchableOpacity
+                      style={s.tranchesBtn}
+                      onPress={() => navigation.navigate('Installments')}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="receipt-outline" size={18} color="#1E40AF" />
+                      <Text style={s.tranchesBtnText}>Voir l'échéancier & Régler par tranche</Text>
+                      <Ionicons name="chevron-forward" size={16} color="#1E40AF" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={s.sep} />
+              </>
+            )}
+
+            {/* CTA Achat Direct */}
             <View style={s.buySection}>
-              <View style={s.buyPriceRow}>
-                <Text style={s.buyPriceLabel}>Prix total</Text>
-                <Text style={s.buyPriceValue}>{PACK_PRICE_FCFA.toLocaleString()} FCFA</Text>
-              </View>
+              {!isPartnerStudent && (
+                <View style={s.buyPriceRow}>
+                  <Text style={s.buyPriceLabel}>Paiement comptant / Direct</Text>
+                  <Text style={s.buyPriceValue}>{priceFcfa.toLocaleString()} FCFA</Text>
+                </View>
+              )}
               <View style={s.buySecureRow}>
                 <Ionicons name="shield-checkmark" size={15} color="#4ade80" />
-                <Text style={s.buySecureText}>Débité directement sur votre wallet Elite</Text>
+                <Text style={s.buySecureText}>
+                  {isPartnerStudent
+                    ? (schoolName ? `Accès accordé via ${schoolName}` : 'Accès inclus avec votre compte partenaire')
+                    : 'Débité directement sur votre wallet Elite'}
+                </Text>
               </View>
               <TouchableOpacity
                 style={[s.buyBtn, (purchasing || soldeInsuffisant) && s.buyBtnDisabled]}
@@ -281,9 +393,11 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
                   {purchasing
                     ? <ActivityIndicator color="#fff" />
                     : <>
-                        <Ionicons name="wallet" size={20} color="#fff" />
+                        <Ionicons name={isPartnerStudent ? 'play-circle' : 'wallet'} size={20} color="#fff" />
                         <Text style={s.buyBtnText}>
-                          {soldeInsuffisant ? 'Solde insuffisant' : `Acheter — ${PACK_PRICE_FCFA.toLocaleString()} FCFA`}
+                          {isPartnerStudent
+                            ? 'Débloquer / Accéder à la formation'
+                            : (soldeInsuffisant ? 'Solde insuffisant' : `Acheter comptant — ${priceFcfa.toLocaleString()} FCFA`)}
                         </Text>
                       </>
                   }
@@ -453,4 +567,64 @@ const s = StyleSheet.create({
     gap: 10, paddingVertical: 16,
   },
   buyBtnText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  tranchesOptionCard: {
+    backgroundColor: '#F0F5FF',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#BFDBFE',
+    padding: 16,
+  },
+  tranchesTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+  },
+  tranchesIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(30,64,175,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tranchesCardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E40AF',
+  },
+  tranchesCardSub: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 2,
+  },
+  tranchesCardDesc: {
+    fontSize: 13,
+    color: '#64748B',
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  tranchesBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#93C5FD',
+    shadowColor: '#1E40AF',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tranchesBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E40AF',
+    flex: 1,
+  },
 });

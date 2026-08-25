@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,28 +9,32 @@ import {
   ActivityIndicator,
   StatusBar,
   Dimensions,
+  Animated,
+  Modal,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
-import { Button, Card } from '../../components';
 import { useCourseStore } from '../../store/courseStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { quizSound } from '../../utils/quizSound';
 
 const { width: W, height: H } = Dimensions.get('window');
 
-const AFRICA_DOTS: [number, number][] = [
-  [3,0],[4,0],[5,0],
-  [2,1],[3,1],[4,1],[5,1],[6,1],
-  [1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],
-  [1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],
-  [2,4],[3,4],[4,4],[5,4],[6,4],[7,4],
-  [2,5],[3,5],[4,5],[5,5],[6,5],
-  [3,6],[4,6],[5,6],
-  [3,7],[4,7],[5,7],
-  [4,8],[5,8],
-  [4,9],
-];
+const QUESTION_TIME_LIMIT = 60; // 1 minute par question
+
+const JACKPOT_LADDER: { [key: number]: { label: string; gain: number } } = {
+  1: { label: '1 000 FCFA', gain: 1000 },
+  2: { label: '5 000 FCFA', gain: 5000 },
+  3: { label: '10 000 FCFA', gain: 10000 },
+  4: { label: '25 000 FCFA', gain: 25000 },
+  5: { label: '50 000 FCFA', gain: 50000 },
+  6: { label: '100 000 FCFA', gain: 100000 },
+  7: { label: '250 000 FCFA', gain: 250000 }, // SEUIL QUALIFICATION
+  8: { label: '500 000 FCFA', gain: 500000 },
+  9: { label: '750 000 FCFA', gain: 750000 },
+  10: { label: '1 000 000 FCFA', gain: 1000000 }, // LE GRAND JACKPOT
+};
 
 interface QuizScreenProps {
   navigation: any;
@@ -38,23 +42,55 @@ interface QuizScreenProps {
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({ navigation, route }) => {
-  const { chapterId } = route.params;
+  const targetId = route.params?.moduleId || route.params?.chapterId;
   const { fetchChapterQuiz, submitQuiz } = useCourseStore();
+
   const [quiz, setQuiz] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<{ question_id: number; answer_id: number }[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [results, setResults] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [showQuitConfirm, setShowQuitConfirm] = useState(false);
 
-  useEffect(() => { loadQuiz(); }, [chapterId]);
+  // État de validation immédiate de la question en cours
+  // 'idle' | 'validating' | 'correct' | 'wrong' | 'timeout'
+  const [answerState, setAnswerState] = useState<'idle' | 'validating' | 'correct' | 'wrong' | 'timeout'>('idle');
+  const [selectedAnswerId, setSelectedAnswerId] = useState<number | null>(null);
+
+  // Chronomètre 60 secondes
+  const [timeLeft, setTimeLeft] = useState(QUESTION_TIME_LIMIT);
+  const [timerActive, setTimerActive] = useState(false);
+
+  // Animations
+  const alertAnim = useRef(new Animated.Value(1)).current;
+  const pulseScale = useRef(new Animated.Value(1)).current;
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    quizSound.preloadSounds();
+    loadQuiz();
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      quizSound.unloadSounds();
+    };
+  }, [targetId]);
 
   const loadQuiz = async () => {
     try {
       setLoading(true);
-      const quizData = await fetchChapterQuiz(chapterId);
+      const quizData = await fetchChapterQuiz(targetId);
       setQuiz(quizData);
+      setCurrentQuestionIndex(0);
+      setAnswers([]);
+      setAnswerState('idle');
+      setSelectedAnswerId(null);
+      setTimeLeft(QUESTION_TIME_LIMIT);
+      setTimerActive(true);
+      quizSound.playBackgroundMusic();
     } catch (error: any) {
       Alert.alert('Erreur', error.message || 'Erreur lors du chargement du quiz');
       navigation.goBack();
@@ -63,62 +99,185 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ navigation, route }) => 
     }
   };
 
-  const handleSelectAnswer = (questionId: number, answerId: number) => {
-    setAnswers(prev => {
-      const existing = prev.findIndex(a => a.question_id === questionId);
-      if (existing >= 0) {
-        const updated = [...prev];
-        updated[existing] = { question_id: questionId, answer_id: answerId };
-        return updated;
-      }
-      return [...prev, { question_id: questionId, answer_id: answerId }];
-    });
-  };
-
-  const getSelectedAnswer = (questionId: number) =>
-    answers.find(a => a.question_id === questionId)?.answer_id;
-
-  const handleSubmit = async () => {
-    if (!quiz) return;
-    if (answers.length < quiz.questions.length) {
-      Alert.alert('Attention', 'Veuillez répondre à toutes les questions');
+  // Gestion du chronomètre 60 secondes
+  useEffect(() => {
+    if (!timerActive || showResults || loading || !quiz || answerState !== 'idle') {
+      if (timerRef.current) clearInterval(timerRef.current);
       return;
     }
+
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    timerRef.current = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current!);
+          handleTimeOutElimination();
+          return 0;
+        }
+
+        const nextVal = prev - 1;
+
+        if (nextVal <= 10 && nextVal > 0) {
+          quizSound.playAlert();
+        } else if (nextVal > 10) {
+          quizSound.playTick();
+        }
+
+        return nextVal;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [timerActive, currentQuestionIndex, showResults, loading, quiz, answerState]);
+
+  // Alerte visuelle 10s restantes
+  useEffect(() => {
+    if (timeLeft <= 10 && timeLeft > 0 && timerActive && answerState === 'idle') {
+      Animated.sequence([
+        Animated.timing(alertAnim, {
+          toValue: 1.15,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(alertAnim, {
+          toValue: 1.0,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [timeLeft]);
+
+  // ÉLIMINATION PAR TEMPS ÉCOULÉ (0s)
+  const handleTimeOutElimination = () => {
+    setTimerActive(false);
+    setAnswerState('timeout');
+    quizSound.playBuzzer();
+
+    // Arrêt immédiat et soumission des réponses enregistrées
+    setTimeout(() => {
+      submitQuizResults(answers);
+    }, 1500);
+  };
+
+  // SÉLECTION ET VALIDATION IMMÉDIATE (RÈGLE QPCL)
+  const handleSelectAndValidateAnswer = (question: any, chosenAnswer: any) => {
+    if (answerState !== 'idle' || !timerActive) return;
+
+    setTimerActive(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    setSelectedAnswerId(chosenAnswer.id);
+    setAnswerState('validating');
+
+    // Vérifier si la réponse est correcte
+    const isCorrect = Boolean(chosenAnswer.est_correcte);
+
+    const newAnswers = [...answers, { question_id: question.id, answer_id: chosenAnswer.id }];
+    setAnswers(newAnswers);
+
+    if (isCorrect) {
+      // ✅ BONNE RÉPONSE : Montée de palier !
+      setAnswerState('correct');
+      quizSound.playCorrect();
+
+      const nextIndex = currentQuestionIndex + 1;
+      const totalQuestions = quiz.questions.length;
+
+      if (nextIndex < totalQuestions) {
+        // Passage au palier suivant après animation
+        setTimeout(() => {
+          setCurrentQuestionIndex(nextIndex);
+          setSelectedAnswerId(null);
+          setAnswerState('idle');
+          setTimeLeft(QUESTION_TIME_LIMIT);
+          setTimerActive(true);
+        }, 1200);
+      } else {
+        // 🏆 10/10 RÉUSSI ! Le candidat a franchi le palier 10 sans aucune faute
+        setTimeout(() => {
+          submitQuizResults(newAnswers);
+        }, 1400);
+      }
+    } else {
+      // ❌ MAUVAISE RÉPONSE : Élimination directe !
+      setAnswerState('wrong');
+      quizSound.playBuzzer();
+
+      setTimeout(() => {
+        submitQuizResults(newAnswers);
+      }, 1800);
+    }
+  };
+
+  // Soumission finale du résultat au serveur
+  const submitQuizResults = async (finalResponses: { question_id: number; answer_id: number }[]) => {
+    if (!quiz || submitting) return;
     setSubmitting(true);
+
     try {
-      const result = await submitQuiz(quiz.id, answers);
+      const result = await submitQuiz(quiz.id, finalResponses || []);
       setResults(result.data);
       setShowResults(true);
+
+      if (result.data?.reussi) {
+        quizSound.playFanfare();
+      } else {
+        quizSound.playBuzzer();
+      }
     } catch (error: any) {
-      Alert.alert('Erreur', error.response?.data?.message || 'Erreur lors de la soumission');
+      // Fallback gracieux pour afficher l'élimination / fin du quiz même en cas d'erreur
+      setShowResults(true);
+      setResults({
+        reussi: false,
+        palier_atteint: finalResponses?.length || 0,
+        bonnes_reponses: finalResponses?.length || 0,
+        total_questions: quiz?.questions?.length || 10,
+        note: 0,
+        note_sur_20: 0,
+        gain_cagnotte_fcfa: 0,
+        options: { peut_recommencer: true },
+      });
+      quizSound.playBuzzer();
     } finally {
       setSubmitting(false);
     }
   };
 
-  /* ── LOADING ── */
+  // Recommencer le quiz
+  const handleRestart = () => {
+    setShowResults(false);
+    setResults(null);
+    setCurrentQuestionIndex(0);
+    setAnswers([]);
+    setSelectedAnswerId(null);
+    setAnswerState('idle');
+    setTimeLeft(QUESTION_TIME_LIMIT);
+    setTimerActive(true);
+    quizSound.playBackgroundMusic();
+  };
+
+  // Formatage secondes mm:ss
+  const formatTime = (secs: number) => {
+    const mins = Math.floor(secs / 60);
+    const remainder = secs % 60;
+    return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
+  };
+
+  /* ─────────────────────────────────────────────────────────────
+     1. CHARGEMENT
+  ────────────────────────────────────────────────────────────── */
   if (loading) {
     return (
       <SafeAreaProvider>
-        <StatusBar barStyle="light-content" />
+        <StatusBar barStyle="light-content" backgroundColor="#040D24" />
         <SafeAreaView style={s.root}>
-          <LinearGradient
-            colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
-            start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }}
-            style={s.header}
-          >
-            <TouchableOpacity style={s.backButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-              <View style={s.backCircle}>
-                <Ionicons name="close" size={18} color="#FFFFFF" />
-              </View>
-            </TouchableOpacity>
-            <Text style={s.headerSuper}>Quiz</Text>
-            <Text style={s.headerTitle}>Chargement...</Text>
-          </LinearGradient>
-          <View style={s.cardLine} />
           <View style={s.loadingContainer}>
-            <ActivityIndicator size="large" color="#1A3A8F" />
-            <Text style={s.loadingText}>Préparation du quiz...</Text>
+            <ActivityIndicator size="large" color="#F5A623" />
+            <Text style={s.loadingText}>Entrée sur le plateau...</Text>
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -127,653 +286,1052 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({ navigation, route }) => 
 
   if (!quiz) return null;
 
-  /* ── RESULTS ── */
+  /* ─────────────────────────────────────────────────────────────
+     2. ÉCRAN DES RÉSULTATS / VERDICT CHAMPION
+  ────────────────────────────────────────────────────────────── */
   if (showResults && results) {
     const success = results.reussi;
+    const palierAtteint = results.palier_atteint ?? results.bonnes_reponses ?? 0;
+    const gainCagnotte = Number(results.gain_cagnotte_fcfa ?? 0);
+    const scoreNote = Number(results.note ?? results.note_sur_20 ?? 0).toFixed(1);
+    const isPremierEssaiBonus = results.bonus_premier_essai_100_points || (results.tentative === 1 && palierAtteint === 10);
+
     return (
       <SafeAreaProvider>
-        <StatusBar barStyle="light-content" />
-        <SafeAreaView style={s.root}>
+        <StatusBar barStyle="light-content" backgroundColor={success ? '#041F14' : '#240505'} />
+        <SafeAreaView style={s.root} edges={['top', 'bottom', 'left', 'right']}>
+          {/* Header Verdict */}
           <LinearGradient
-            colors={success
-              ? ['#040D24', '#0A1535', '#0D3020', '#1A6A3F']
-              : ['#040D24', '#0A1535', '#2D0A0A', '#8B1A1A']}
-            start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }}
-            style={s.header}
+            colors={
+              success
+                ? ['#041F14', '#083B25', '#0E5C3B', '#142E75']
+                : ['#240505', '#3E0A0A', '#520D0D', '#040D24']
+            }
+            style={s.resultsHeader}
           >
-            <View style={s.diagLeft} />
-            <View style={s.diagRight} />
-            <View style={s.africaWrap} pointerEvents="none">
-              {AFRICA_DOTS.map(([col, row], i) => (
-                <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
-              ))}
-            </View>
+            {/* Top Bar */}
+            <View style={s.resultsTopBar}>
+              <TouchableOpacity
+                style={s.minimalCircleBtn}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
 
-            <TouchableOpacity style={s.backButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-              <View style={s.backCircle}>
-                <Ionicons name="arrow-back" size={18} color="#FFFFFF" />
-              </View>
-            </TouchableOpacity>
-
-            <Text style={s.headerSuper}>Résultats du quiz</Text>
-            <Text style={s.headerTitle}>{success ? 'Félicitations !' : 'Quiz terminé'}</Text>
-
-            {/* Score circle */}
-            <View style={[s.scoreCircle, { borderColor: success ? '#34D399' : '#F87171' }]}>
-              <Text style={[s.scoreValue, { color: success ? '#34D399' : '#F87171' }]}>
-                {results.note.toFixed(1)}
-              </Text>
-              <Text style={s.scoreMax}>/{results.note_sur}</Text>
-            </View>
-
-            <View style={s.scoreStatRow}>
-              <View style={s.scoreStat}>
-                <Text style={s.scoreStatVal}>{results.bonnes_reponses}</Text>
-                <Text style={s.scoreStatLabel}>Bonnes rép.</Text>
-              </View>
-              <View style={s.scoreStatDivider} />
-              <View style={s.scoreStat}>
-                <Text style={s.scoreStatVal}>{results.total_questions}</Text>
-                <Text style={s.scoreStatLabel}>Questions</Text>
-              </View>
-              <View style={s.scoreStatDivider} />
-              <View style={s.scoreStat}>
-                <Text style={[s.scoreStatVal, { color: success ? '#34D399' : '#F87171' }]}>
-                  {success ? '✓' : '✗'}
+              <View style={s.resultsBadgeWrap}>
+                <Ionicons
+                  name={success ? 'trophy' : 'close-circle'}
+                  size={14}
+                  color={success ? '#FFD700' : '#FCA5A5'}
+                />
+                <Text style={[s.resultsBadgeText, { color: success ? '#FFD700' : '#FCA5A5' }]}>
+                  {success ? 'MODULE VALIDÉ' : 'ÉLIMINÉ DU PLATEAU'}
                 </Text>
-                <Text style={s.scoreStatLabel}>{success ? 'Validé' : 'Échoué'}</Text>
+              </View>
+
+              <View style={{ width: 36 }} />
+            </View>
+
+            {/* Verdict Icon Ring */}
+            <View style={s.verdictIconBox}>
+              <LinearGradient
+                colors={
+                  success
+                    ? ['#F5A623', '#FFD700', '#B45309']
+                    : ['#DC2626', '#EF4444', '#7F1D1D']
+                }
+                style={s.verdictCircle}
+              >
+                <Ionicons
+                  name={success ? 'trophy' : 'alert-circle'}
+                  size={40}
+                  color="#FFFFFF"
+                />
+              </LinearGradient>
+            </View>
+
+            <Text style={s.verdictTitle}>
+              {success
+                ? palierAtteint === 10
+                  ? 'GRAND CHELEM 10/10 🏆'
+                  : 'FÉLICITATIONS CHAMPION !'
+                : 'PARCOURS ARRÊTÉ'}
+            </Text>
+
+            <Text style={s.verdictSub}>
+              {success
+                ? 'Vous avez atteint le Palier 7 et validé avec succès ce chapitre !'
+                : 'Une erreur ou le temps imparti a stoppé votre ascension. Palier 7 requis pour valider.'}
+            </Text>
+
+            {/* Podium Résumé */}
+            <View style={s.podiumRow}>
+              <View style={s.podiumStat}>
+                <Text style={s.podiumLabel}>PALIER ATTEINT</Text>
+                <Text style={[s.podiumVal, { color: success ? '#34D399' : '#F87171' }]}>
+                  {palierAtteint}/10
+                </Text>
+              </View>
+              <View style={s.podiumDivider} />
+              <View style={s.podiumStat}>
+                <Text style={s.podiumLabel}>POINTS GAGNÉS</Text>
+                <Text style={[s.podiumVal, { color: '#FFD700' }]}>
+                  +{results.points_gagnes ?? (palierAtteint * 500)} pts
+                </Text>
+              </View>
+              <View style={s.podiumDivider} />
+              <View style={s.podiumStat}>
+                <Text style={s.podiumLabel}>STATUT</Text>
+                <Text style={[s.podiumVal, { color: success ? '#34D399' : '#EF4444' }]}>
+                  {success ? 'QUALIFIÉ ✓' : 'ÉCHOUÉ ✗'}
+                </Text>
               </View>
             </View>
           </LinearGradient>
 
-          <View style={[s.cardLine, { backgroundColor: success ? '#34D399' : '#F87171' }]} />
+          <View style={[s.goldDivider, { backgroundColor: success ? '#34D399' : '#EF4444' }]} />
 
-          <ScrollView style={s.resultsScroll} showsVerticalScrollIndicator={false}>
-            <View style={s.whiteCard}>
-
-              {/* Success card */}
-              {success ? (
-                <View style={s.resultCard}>
-                  <View style={[s.resultIconBox, { backgroundColor: 'rgba(52,211,153,0.12)' }]}>
-                    <Ionicons name="checkmark-circle" size={36} color="#34D399" />
-                  </View>
-                  <Text style={[s.resultTitle, { color: '#1A6A3F' }]}>Chapitre validé !</Text>
-                  {results.chapitre_suivant_debloque && (
-                    <View style={s.nextChapterBanner}>
-                      <Ionicons name="lock-open-outline" size={14} color="#4A90D9" />
-                      <Text style={s.nextChapterText}>Le chapitre suivant a été débloqué</Text>
-                    </View>
-                  )}
-                  <TouchableOpacity style={s.primaryBtn} onPress={() => navigation.goBack()} activeOpacity={0.8}>
-                    <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.primaryBtnGradient}>
-                      <Text style={s.primaryBtnText}>Continuer</Text>
-                      <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-                    </LinearGradient>
-                  </TouchableOpacity>
+          {/* Contenu Déroulant Résultats */}
+          <ScrollView
+            style={s.resultsScroll}
+            contentContainerStyle={s.resultsScrollContainer}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* CAGNOTTE FCFA GAGNÉE */}
+            {gainCagnotte > 0 && (
+              <View style={s.cagnotteCard}>
+                <View style={s.cagnotteIcon}>
+                  <Ionicons name="sparkles" size={22} color="#F5A623" />
                 </View>
-              ) : (
-                <View style={s.resultCard}>
-                  <View style={[s.resultIconBox, { backgroundColor: 'rgba(248,113,113,0.12)' }]}>
-                    <Ionicons name="close-circle" size={36} color="#F87171" />
-                  </View>
-                  <Text style={[s.resultTitle, { color: '#8B1A1A' }]}>Quiz non validé</Text>
-                  <Text style={s.resultSub}>
-                    Vous devez obtenir au moins 14/20 pour valider ce chapitre.
-                  </Text>
-
-                  {results.options && (
-                    <View style={s.optionsWrap}>
-                      <TouchableOpacity
-                        style={s.optionRow}
-                        onPress={() => {
-                          setShowResults(false);
-                          setAnswers([]);
-                          setCurrentQuestion(0);
-                        }}
-                        activeOpacity={0.75}
-                      >
-                        <View style={[s.optionIconBox, { backgroundColor: 'rgba(74,144,217,0.12)' }]}>
-                          <Ionicons name="refresh" size={20} color="#4A90D9" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={s.optionTitle}>Recommencer le quiz</Text>
-                          <Text style={s.optionHint}>Réessayez pour améliorer votre score</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color="#7FA5D0" />
-                      </TouchableOpacity>
-
-                      {results.note >= 10 && results.options.parrainage_requis && (
-                        <TouchableOpacity
-                          style={s.optionRow}
-                          onPress={() => navigation.navigate('Referral')}
-                          activeOpacity={0.75}
-                        >
-                          <View style={[s.optionIconBox, { backgroundColor: 'rgba(245,166,35,0.12)' }]}>
-                            <Ionicons name="people" size={20} color="#F5A623" />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={s.optionTitle}>
-                              Parrainer {results.options.parrainage_requis} personnes
-                            </Text>
-                            <Text style={s.optionHint}>
-                              {results.options.filleuls_actuels} filleuls actuellement
-                            </Text>
-                          </View>
-                          <Ionicons name="chevron-forward" size={16} color="#7FA5D0" />
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  )}
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cagnotteTitle}>Gain Cagnotte Validé</Text>
+                  <Text style={s.cagnotteAmount}>+{gainCagnotte.toLocaleString()} FCFA</Text>
                 </View>
-              )}
-
-              {/* Corrections */}
-              {results.corrections && results.corrections.length > 0 && (
-                <View style={s.correctionsSection}>
-                  <Text style={s.correctionsTitle}>Corrections</Text>
-                  {results.corrections.map((correction: any, index: number) => (
-                    <View
-                      key={index}
-                      style={[
-                        s.correctionCard,
-                        { borderLeftColor: correction.correct ? '#34D399' : '#F87171' },
-                      ]}
-                    >
-                      <View style={s.correctionHeader}>
-                        <View style={[
-                          s.correctionIconBox,
-                          { backgroundColor: correction.correct ? 'rgba(52,211,153,0.10)' : 'rgba(248,113,113,0.10)' },
-                        ]}>
-                          <Ionicons
-                            name={correction.correct ? 'checkmark' : 'close'}
-                            size={14}
-                            color={correction.correct ? '#34D399' : '#F87171'}
-                          />
-                        </View>
-                        <Text style={s.correctionQ}>Question {index + 1}</Text>
-                      </View>
-                      {correction.explication && (
-                        <Text style={s.correctionExp}>{correction.explication}</Text>
-                      )}
-                    </View>
-                  ))}
+                <View style={s.cagnotteBadge}>
+                  <Text style={s.cagnotteBadgeText}>Palier {palierAtteint}</Text>
                 </View>
-              )}
+              </View>
+            )}
 
-              <View style={{ height: 32 }} />
+            {/* INFORMATION RETRAIT EN ARGENT DES POINTS */}
+            <View style={s.withdrawalInfoCard}>
+              <Ionicons name="wallet-outline" size={20} color="#142E75" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.withdrawalInfoTitle}>Barème des points & Retrait</Text>
+                <Text style={s.withdrawalInfoText}>
+                  Chaque bonne réponse rapporte <Text style={{ fontWeight: '800', color: '#142E75' }}>500 points</Text> (10/10 = <Text style={{ fontWeight: '800', color: '#142E75' }}>5 000 points MAX</Text>). Vos points et gains sont convertibles en argent réel dès <Text style={{ fontWeight: '800', color: '#142E75' }}>100 000 FCFA (100k)</Text>.
+                </Text>
+              </View>
             </View>
+
+            {/* ACTIONS SUIVANTES */}
+            {success ? (
+              <View style={s.actionCardSuccess}>
+                <View style={s.unlockRow}>
+                  <Ionicons name="lock-open" size={18} color="#10B981" />
+                  <Text style={s.unlockText}>Chapitre / Module suivant débloqué</Text>
+                </View>
+                <TouchableOpacity
+                  style={s.btnPrimary}
+                  onPress={() => navigation.goBack()}
+                  activeOpacity={0.85}
+                >
+                  <LinearGradient
+                    colors={['#142E75', '#1A3A8F', '#2E6CB8']}
+                    style={s.btnPrimaryGradient}
+                  >
+                    <Text style={s.btnPrimaryText}>Continuer la formation</Text>
+                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={s.actionCardFailure}>
+                <TouchableOpacity
+                  style={s.btnPrimary}
+                  onPress={handleRestart}
+                  activeOpacity={0.85}
+                >
+                  <LinearGradient
+                    colors={['#F5A623', '#E69A10', '#D97706']}
+                    style={s.btnPrimaryGradient}
+                  >
+                    <Ionicons name="refresh" size={18} color="#040D24" />
+                    <Text style={[s.btnPrimaryText, { color: '#040D24' }]}>Recommencer le défi</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {results.options?.parrainage_requis && (
+                  <TouchableOpacity
+                    style={s.btnSecondary}
+                    onPress={() => navigation.navigate('Referral')}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="people" size={18} color="#142E75" />
+                    <Text style={s.btnSecondaryText}>
+                      Débloquer par parrainage ({results.options.parrainages_manquants || 0} manquant(s))
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            <View style={{ height: 40 }} />
           </ScrollView>
         </SafeAreaView>
       </SafeAreaProvider>
     );
   }
 
-  /* ── QUIZ ── */
-  const question = quiz.questions[currentQuestion];
-  const progress = ((currentQuestion + 1) / quiz.questions.length) * 100;
-  const answeredCount = answers.length;
+  /* ─────────────────────────────────────────────────────────────
+     3. PLATEAU DE JEU ÉPURÉ STYLE « QUESTIONS POUR UN CHAMPION »
+  ────────────────────────────────────────────────────────────── */
+  const question = quiz.questions[currentQuestionIndex];
+  const questionNumber = currentQuestionIndex + 1;
+  const currentPalierGain = JACKPOT_LADDER[questionNumber]?.label || '';
+  const isWarningTime = timeLeft <= 10;
+  const isQualifQuestion = questionNumber >= 7;
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
-      <SafeAreaView style={s.root}>
-        {/* Header */}
+      <StatusBar barStyle="light-content" backgroundColor="#040D24" />
+      <SafeAreaView style={s.root} edges={['top', 'bottom', 'left', 'right']}>
         <LinearGradient
-          colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
-          start={{ x: 0.5, y: 1 }} end={{ x: 0.5, y: 0 }}
-          style={s.header}
+          colors={
+            answerState === 'wrong' || answerState === 'timeout'
+              ? ['#260404', '#170606', '#040D24']
+              : answerState === 'correct'
+              ? ['#032614', '#06170E', '#040D24']
+              : isWarningTime
+              ? ['#1C0707', '#0A1229', '#040D24']
+              : ['#040D24', '#08163E', '#040D24']
+          }
+          style={s.qpclStage}
         >
-          <View style={s.diagLeft} />
-          <View style={s.diagRight} />
-          <View style={s.africaWrap} pointerEvents="none">
-            {AFRICA_DOTS.map(([col, row], i) => (
-              <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
-            ))}
-          </View>
-
-          <View style={s.quizHeaderRow}>
+          {/* ── BARRE DU HAUT ÉPURÉE ── */}
+          <View style={s.topBarMinimal}>
+            {/* Abandonner */}
             <TouchableOpacity
+              style={s.minimalCircleBtn}
+              onPress={() => setShowQuitConfirm(true)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="close" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+
+            {/* Titre du module */}
+            <View style={s.moduleHeaderBox}>
+              <Text style={s.moduleSubtitle} numberOfLines={1}>
+                {quiz.titre || 'Quiz du Champion'}
+              </Text>
+            </View>
+
+            {/* Mute/Unmute */}
+            <TouchableOpacity
+              style={[s.minimalCircleBtn, isMuted && s.minimalCircleBtnMuted]}
               onPress={() => {
-                Alert.alert(
-                  'Quitter le quiz',
-                  'Êtes-vous sûr de vouloir quitter ? Votre progression sera perdue.',
-                  [
-                    { text: 'Annuler', style: 'cancel' },
-                    { text: 'Quitter', style: 'destructive', onPress: () => navigation.goBack() },
-                  ]
-                );
+                const muted = quizSound.toggleMute();
+                setIsMuted(muted);
               }}
               activeOpacity={0.7}
             >
-              <View style={s.backCircle}>
-                <Ionicons name="close" size={18} color="#FFFFFF" />
-              </View>
+              <Ionicons
+                name={isMuted ? 'volume-mute' : 'volume-high'}
+                size={18}
+                color={isMuted ? '#94A3B8' : '#F5A623'}
+              />
             </TouchableOpacity>
-
-            <View style={s.quizHeaderMid}>
-              <Text style={s.quizHeaderTitle} numberOfLines={1}>{quiz.titre}</Text>
-            </View>
-
-            <View style={s.quizCountBadge}>
-              <Text style={s.quizCountText}>
-                {currentQuestion + 1}/{quiz.questions.length}
-              </Text>
-            </View>
           </View>
 
-          {/* Answered pills */}
-          <View style={s.quizAnsweredRow}>
-            <View style={s.answeredPill}>
-              <Ionicons name="checkmark-circle" size={12} color="#34D399" />
-              <Text style={s.answeredText}>{answeredCount} répondu(s)</Text>
+          {/* ── EN-TÊTE ÉPURÉ DE LA QUESTION & CHRONO ── */}
+          <View style={s.stageCenterHeader}>
+            {/* Badge Question & Palier */}
+            <View style={s.palierBadgeRow}>
+              <View style={[s.questionTagBadge, isQualifQuestion && s.questionTagBadgeQualif]}>
+                <Text style={[s.questionTagText, isQualifQuestion && s.questionTagTextQualif]}>
+                  QUESTION {questionNumber} / 10
+                </Text>
+              </View>
+
+              <View style={s.gainPillBadge}>
+                <Ionicons name="trophy" size={12} color="#FFD700" />
+                <Text style={s.gainPillText}>Palier {questionNumber} : {currentPalierGain}</Text>
+              </View>
             </View>
-            <View style={s.answeredPill}>
-              <Ionicons name="help-circle-outline" size={12} color="rgba(255,255,255,0.6)" />
-              <Text style={s.answeredText}>
-                {quiz.questions.length - answeredCount} restant(s)
+
+            {/* CHRONOMÈTRE 60 SECONDES AVEC ALERTE 10S */}
+            <Animated.View
+              style={[
+                s.chronoBox,
+                isWarningTime && s.chronoBoxAlert,
+                { transform: [{ scale: alertAnim }] },
+              ]}
+            >
+              <Ionicons
+                name="timer"
+                size={18}
+                color={isWarningTime ? '#EF4444' : '#F5A623'}
+              />
+              <Text
+                style={[
+                  s.chronoDigits,
+                  isWarningTime && s.chronoDigitsAlert,
+                ]}
+              >
+                {formatTime(timeLeft)}
+              </Text>
+            </Animated.View>
+
+            {/* Bannière Alerte 10 secondes */}
+            {isWarningTime && answerState === 'idle' && (
+              <Animated.View style={[s.alertBanner, { transform: [{ scale: alertAnim }] }]}>
+                <Ionicons name="warning" size={14} color="#FFFFFF" />
+                <Text style={s.alertBannerText}>PLUS QUE {timeLeft} SECONDES !</Text>
+              </Animated.View>
+            )}
+
+            {/* Bannière Feedback Immédiat */}
+            {answerState === 'correct' && (
+              <View style={s.feedbackBannerCorrect}>
+                <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+                <Text style={s.feedbackBannerText}>BONNE RÉPONSE ! PALIER {questionNumber} VALIDÉ</Text>
+              </View>
+            )}
+
+            {answerState === 'wrong' && (
+              <View style={s.feedbackBannerWrong}>
+                <Ionicons name="close-circle" size={16} color="#FFFFFF" />
+                <Text style={s.feedbackBannerText}>MAUVAISE RÉPONSE - ÉLIMINATION</Text>
+              </View>
+            )}
+
+            {answerState === 'timeout' && (
+              <View style={s.feedbackBannerWrong}>
+                <Ionicons name="time" size={16} color="#FFFFFF" />
+                <Text style={s.feedbackBannerText}>TEMPS ÉCOULÉ - ÉLIMINATION</Text>
+              </View>
+            )}
+          </View>
+
+          {/* ── CADRE DE LA QUESTION EN GRAND FORMAT ── */}
+          <View style={s.questionFrame}>
+            <LinearGradient
+              colors={['#0F1F4D', '#0A1535']}
+              style={s.questionFrameGradient}
+            >
+              <Text style={s.questionTitleText}>
+                {question.enonce}
+              </Text>
+            </LinearGradient>
+          </View>
+
+          {/* ── LES 4 RÉPONSES DU CANDIDAT (A, B, C, D) ── */}
+          <View style={s.answersList}>
+            {question.answers.map((ans: any, idx: number) => {
+              const letters = ['A', 'B', 'C', 'D'];
+              const letter = letters[idx] || String(idx + 1);
+
+              const isChosen = selectedAnswerId === ans.id;
+              const isCorrectAnswer = Boolean(ans.est_correcte);
+
+              let itemStyle = s.ansCard;
+              let gradientColors: [string, string, ...string[]] = ['#0A1535', '#08122D'];
+              let letterBoxBg = 'rgba(255,255,255,0.08)';
+              let letterColor = '#38BDF8';
+
+              if (answerState === 'correct' && isChosen) {
+                // Flash Vert Succès
+                itemStyle = s.ansCardCorrect;
+                gradientColors = ['#065F46', '#10B981'];
+                letterBoxBg = '#047857';
+                letterColor = '#FFFFFF';
+              } else if (answerState === 'wrong') {
+                if (isChosen) {
+                  // Flash Rouge Échec
+                  itemStyle = s.ansCardWrong;
+                  gradientColors = ['#7F1D1D', '#EF4444'];
+                  letterBoxBg = '#991B1B';
+                  letterColor = '#FFFFFF';
+                } else if (isCorrectAnswer) {
+                  // Révélation de la bonne réponse
+                  itemStyle = s.ansCardCorrect;
+                  gradientColors = ['#065F46', '#10B981'];
+                  letterBoxBg = '#047857';
+                  letterColor = '#FFFFFF';
+                }
+              } else if (answerState === 'validating' && isChosen) {
+                itemStyle = s.ansCardSelected;
+                gradientColors = ['#1E3A8A', '#2563EB'];
+                letterBoxBg = '#1E40AF';
+                letterColor = '#FFFFFF';
+              }
+
+              return (
+                <TouchableOpacity
+                  key={ans.id}
+                  style={[s.ansButton, itemStyle]}
+                  onPress={() => handleSelectAndValidateAnswer(question, ans)}
+                  disabled={answerState !== 'idle'}
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={gradientColors}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={s.ansGradient}
+                  >
+                    <View style={[s.ansLetterBox, { backgroundColor: letterBoxBg }]}>
+                      {answerState === 'correct' && isChosen ? (
+                        <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                      ) : answerState === 'wrong' && isChosen ? (
+                        <Ionicons name="close" size={16} color="#FFFFFF" />
+                      ) : (
+                        <Text style={[s.ansLetterText, { color: letterColor }]}>{letter}</Text>
+                      )}
+                    </View>
+
+                    <Text style={s.ansText} numberOfLines={3}>
+                      {ans.texte}
+                    </Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* ── BAS DE PAGE / INDICATEUR QUALIFICATION ── */}
+          <View style={s.stageFooter}>
+            <View style={s.qualificationThresholdIndicator}>
+              <Ionicons name="flag" size={14} color={questionNumber >= 7 ? '#10B981' : '#F5A623'} />
+              <Text style={s.qualificationThresholdText}>
+                {questionNumber >= 7
+                  ? 'ZONE DE QUALIFICATION ATTEINTE ⭐'
+                  : 'OBJECTIF : VALIDER LE PALIER 7 (250 000 FCFA)'}
               </Text>
             </View>
           </View>
         </LinearGradient>
 
-        {/* Progress bar */}
-        <View style={s.progressWrap}>
-          <View style={s.progressTrack}>
-            <View style={[s.progressFill, { width: `${progress}%` }]} />
-          </View>
-          <Text style={s.progressLabel}>{Math.round(progress)}%</Text>
-        </View>
-
-        <ScrollView style={s.quizScroll} showsVerticalScrollIndicator={false}>
-          <View style={s.whiteCard}>
-
-            {/* Question card */}
-            <View style={s.questionCard}>
-              <View style={s.questionNumRow}>
-                <View style={s.questionNumBadge}>
-                  <Text style={s.questionNumText}>Q{currentQuestion + 1}</Text>
-                </View>
-                <View style={s.questionTypeBadge}>
-                  <Text style={s.questionTypeText}>Choix unique</Text>
-                </View>
-              </View>
-              <Text style={s.questionText}>{question.enonce}</Text>
-            </View>
-
-            {/* Answers */}
-            <View style={s.answersWrap}>
-              {question.answers.map((answer: any, ai: number) => {
-                const isSelected = getSelectedAnswer(question.id) === answer.id;
-                const letters = ['A', 'B', 'C', 'D', 'E'];
-                return (
+        {/* ── MODAL ABANDON CONFIRMATION ── */}
+        <Modal
+          visible={showQuitConfirm}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowQuitConfirm(false)}
+        >
+          <View style={s.modalOverlay}>
+            <View style={s.quitModalBox}>
+              <LinearGradient colors={['#0F172A', '#1E293B']} style={s.quitModalGradient}>
+                <Ionicons name="warning" size={32} color="#F59E0B" style={{ marginBottom: 10 }} />
+                <Text style={s.quitModalTitle}>Abandonner le quiz ?</Text>
+                <Text style={s.quitModalText}>
+                  Toute sortie du quiz équivaut à un arrêt de session. Votre palier actuel sera clôturé.
+                </Text>
+                <View style={s.quitModalBtnRow}>
                   <TouchableOpacity
-                    key={answer.id}
-                    style={[s.answerRow, isSelected && s.answerRowSelected]}
-                    onPress={() => handleSelectAnswer(question.id, answer.id)}
-                    activeOpacity={0.75}
+                    style={s.quitCancelBtn}
+                    onPress={() => setShowQuitConfirm(false)}
                   >
-                    {isSelected
-                      ? <LinearGradient
-                          colors={['#1A3A8F', '#2E6CB8']}
-                          style={s.answerLetterBox}
-                        >
-                          <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                        </LinearGradient>
-                      : <View style={s.answerLetterBoxEmpty}>
-                          <Text style={s.answerLetter}>{letters[ai] || (ai + 1)}</Text>
-                        </View>
-                    }
-                    <Text style={[s.answerText, isSelected && s.answerTextSelected]}>
-                      {answer.texte}
-                    </Text>
+                    <Text style={s.quitCancelText}>Poursuivre</Text>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
 
-            {/* Navigation */}
-            <View style={s.navRow}>
-              {currentQuestion > 0 ? (
-                <TouchableOpacity
-                  style={s.navBtnOutline}
-                  onPress={() => setCurrentQuestion(p => p - 1)}
-                  activeOpacity={0.75}
-                >
-                  <Ionicons name="arrow-back" size={16} color="#4A90D9" />
-                  <Text style={s.navBtnOutlineText}>Précédent</Text>
-                </TouchableOpacity>
-              ) : <View style={{ flex: 1 }} />}
-
-              <View style={{ flex: 1 }} />
-
-              {currentQuestion < quiz.questions.length - 1 ? (
-                <TouchableOpacity
-                  style={[s.navBtnPrimary, !getSelectedAnswer(question.id) && s.navBtnDisabled]}
-                  onPress={() => setCurrentQuestion(p => p + 1)}
-                  disabled={!getSelectedAnswer(question.id)}
-                  activeOpacity={0.8}
-                >
-                  <LinearGradient
-                    colors={getSelectedAnswer(question.id) ? ['#1A3A8F', '#2E6CB8'] : ['#CBD5E1', '#CBD5E1']}
-                    style={s.navBtnGradient}
+                  <TouchableOpacity
+                    style={s.quitConfirmBtn}
+                    onPress={() => {
+                      setShowQuitConfirm(false);
+                      navigation.goBack();
+                    }}
                   >
-                    <Text style={s.navBtnText}>Suivant</Text>
-                    <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={[s.navBtnPrimary, answers.length < quiz.questions.length && s.navBtnDisabled]}
-                  onPress={handleSubmit}
-                  disabled={answers.length < quiz.questions.length || submitting}
-                  activeOpacity={0.8}
-                >
-                  <LinearGradient
-                    colors={answers.length >= quiz.questions.length ? ['#1A6A3F', '#34D399'] : ['#CBD5E1', '#CBD5E1']}
-                    style={s.navBtnGradient}
-                  >
-                    {submitting
-                      ? <ActivityIndicator size="small" color="#FFFFFF" />
-                      : <>
-                          <Text style={s.navBtnText}>Terminer</Text>
-                          <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                        </>
-                    }
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
+                    <Text style={s.quitConfirmText}>Quitter</Text>
+                  </TouchableOpacity>
+                </View>
+              </LinearGradient>
             </View>
-
-            {/* Questions dots */}
-            <View style={s.dotsRow}>
-              {quiz.questions.map((_: any, i: number) => (
-                <TouchableOpacity
-                  key={i}
-                  onPress={() => setCurrentQuestion(i)}
-                  style={[
-                    s.dot,
-                    i === currentQuestion && s.dotActive,
-                    answers.find(a => a.question_id === quiz.questions[i].id) && s.dotAnswered,
-                  ]}
-                />
-              ))}
-            </View>
-
-            <View style={{ height: 32 }} />
           </View>
-        </ScrollView>
+        </Modal>
       </SafeAreaView>
     </SafeAreaProvider>
   );
 };
 
+/* ─────────────────────────────────────────────────────────────
+   STYLES ÉPURÉS & MINIMALISTES - QUESTIONS POUR UN CHAMPION
+────────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#040D24' },
-
-  /* Header */
-  header: {
-    paddingTop: 20, paddingBottom: 20,
-    paddingHorizontal: 20,
-    position: 'relative', overflow: 'hidden',
+  root: {
+    flex: 1,
+    backgroundColor: '#040D24',
   },
-  diagLeft: {
-    position: 'absolute', top: 0, left: -80,
-    width: W * 0.55, height: H * 0.3,
-    backgroundColor: 'rgba(46,108,184,0.12)',
-    transform: [{ skewX: '18deg' }], zIndex: 0,
-  },
-  diagRight: {
-    position: 'absolute', top: 0, right: -80,
-    width: W * 0.55, height: H * 0.3,
-    backgroundColor: 'rgba(46,108,184,0.12)',
-    transform: [{ skewX: '-18deg' }], zIndex: 0,
-  },
-  africaWrap: {
-    position: 'absolute', top: 16, right: 24,
-    width: 100, height: 100, opacity: 0.07, zIndex: 0,
-  },
-  africaDot: {
-    position: 'absolute', width: 4, height: 4,
-    borderRadius: 2, backgroundColor: '#FFFFFF',
-  },
-  backButton: { alignSelf: 'flex-start', marginBottom: 12, zIndex: 2 },
-  backCircle: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  headerSuper: {
-    fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.45)',
-    letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4,
-  },
-  headerTitle: {
-    fontSize: 24, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.3,
-  },
-
-  /* Loading */
   loadingContainer: {
-    flex: 1, backgroundColor: '#F4F8FF',
-    justifyContent: 'center', alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#040D24',
   },
-  loadingText: { marginTop: 12, fontSize: 14, color: '#7FA5D0', fontWeight: '500' },
+  loadingText: {
+    marginTop: 14,
+    color: '#94A3B8',
+    fontSize: 14,
+    fontWeight: '600',
+  },
 
-  /* Liseré */
-  cardLine: { height: 3, backgroundColor: '#2E6CB8' },
+  /* ── Stage Principal ── */
+  qpclStage: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: Platform.OS === 'ios' ? 10 : 16,
+  },
 
-  /* Shared white card */
-  whiteCard: { flex: 1, backgroundColor: '#F4F8FF', padding: 20 },
-
-  /* Quiz header */
-  quizHeaderRow: {
-    flexDirection: 'row', alignItems: 'center', zIndex: 1,
+  /* ── Top Bar ── */
+  topBarMinimal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
-  quizHeaderMid: { flex: 1, marginHorizontal: 12 },
-  quizHeaderTitle: {
-    fontSize: 16, fontWeight: '700', color: '#FFFFFF',
-  },
-  quizCountBadge: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.20)',
-  },
-  quizCountText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
-  quizAnsweredRow: {
-    flexDirection: 'row', gap: 10, marginTop: 12, zIndex: 1,
-  },
-  answeredPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
+  minimalCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.08)',
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  answeredText: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.75)' },
-
-  /* Progress */
-  progressWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#0A1535', paddingHorizontal: 20, paddingVertical: 10, gap: 10,
+  minimalCircleBtnMuted: {
+    backgroundColor: 'rgba(239,68,68,0.15)',
+    borderColor: 'rgba(239,68,68,0.3)',
   },
-  progressTrack: {
-    flex: 1, height: 6, backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 3, overflow: 'hidden',
+  moduleHeaderBox: {
+    flex: 1,
+    alignItems: 'center',
+    marginHorizontal: 10,
   },
-  progressFill: {
-    height: '100%', backgroundColor: '#F5A623', borderRadius: 3,
-  },
-  progressLabel: { fontSize: 11, fontWeight: '700', color: '#F5A623', width: 34 },
-
-  quizScroll: { flex: 1 },
-
-  /* Question */
-  questionCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 16,
-    padding: 20, marginBottom: 16,
-    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.10, shadowRadius: 8, elevation: 4,
-  },
-  questionNumRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
-  questionNumBadge: {
-    backgroundColor: '#1A3A8F', borderRadius: 8,
-    paddingHorizontal: 10, paddingVertical: 4,
-  },
-  questionNumText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
-  questionTypeBadge: {
-    backgroundColor: 'rgba(74,144,217,0.10)',
-    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4,
-  },
-  questionTypeText: { fontSize: 11, fontWeight: '600', color: '#4A90D9' },
-  questionText: {
-    fontSize: 17, fontWeight: '700', color: '#0A1535', lineHeight: 26,
+  moduleSubtitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.8)',
+    letterSpacing: 0.3,
   },
 
-  /* Answers */
-  answersWrap: { gap: 10, marginBottom: 24 },
-  answerRow: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FFFFFF', borderRadius: 14,
-    padding: 14, borderWidth: 2, borderColor: 'transparent',
-    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 5, elevation: 2,
+  /* ── En-tête Question & Chrono ── */
+  stageCenterHeader: {
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  palierBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  questionTagBadge: {
+    backgroundColor: 'rgba(245,166,35,0.15)',
+    borderWidth: 1,
+    borderColor: '#F5A623',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  questionTagBadgeQualif: {
+    backgroundColor: 'rgba(16,185,129,0.15)',
+    borderColor: '#10B981',
+  },
+  questionTagText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#F5A623',
+    letterSpacing: 0.5,
+  },
+  questionTagTextQualif: {
+    color: '#10B981',
+  },
+  gainPillBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  gainPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFD700',
+  },
+
+  /* Chrono */
+  chronoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(245,166,35,0.12)',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#F5A623',
+  },
+  chronoBoxAlert: {
+    backgroundColor: 'rgba(239,68,68,0.25)',
+    borderColor: '#EF4444',
+  },
+  chronoDigits: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#F5A623',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.5,
+  },
+  chronoDigitsAlert: {
+    color: '#EF4444',
+  },
+  alertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#DC2626',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  alertBannerText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
+  },
+  feedbackBannerCorrect: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#059669',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  feedbackBannerWrong: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#DC2626',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  feedbackBannerText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+
+  /* ── Cadre Question ── */
+  questionFrame: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(245,166,35,0.3)',
+    marginBottom: 12,
+  },
+  questionFrameGradient: {
+    padding: 16,
+    minHeight: 90,
+    justifyContent: 'center',
+  },
+  questionTitleText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    lineHeight: 24,
+  },
+
+  /* ── 4 Réponses A, B, C, D ── */
+  answersList: {
+    gap: 10,
+    marginBottom: 10,
+  },
+  ansButton: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  ansCard: {},
+  ansCardSelected: {
+    borderColor: '#38BDF8',
+    borderWidth: 2,
+  },
+  ansCardCorrect: {
+    borderColor: '#34D399',
+    borderWidth: 2,
+  },
+  ansCardWrong: {
+    borderColor: '#EF4444',
+    borderWidth: 2,
+  },
+  ansGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
     gap: 12,
   },
-  answerRowSelected: {
-    borderColor: '#1A3A8F', backgroundColor: 'rgba(26,58,143,0.05)',
+  ansLetterBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
-  answerLetterBox: {
-    width: 32, height: 32, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
+  ansLetterText: {
+    fontSize: 15,
+    fontWeight: '900',
   },
-  answerLetterBoxEmpty: {
-    width: 32, height: 32, borderRadius: 10,
-    backgroundColor: '#F0F5FF', borderWidth: 1.5, borderColor: '#D4E3F5',
-    alignItems: 'center', justifyContent: 'center',
+  ansText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    lineHeight: 20,
   },
-  answerLetter: { fontSize: 13, fontWeight: '800', color: '#4A6FA8' },
-  answerText: { flex: 1, fontSize: 14, color: '#334155', lineHeight: 20 },
-  answerTextSelected: { color: '#1A3A8F', fontWeight: '600' },
 
-  /* Navigation */
-  navRow: {
-    flexDirection: 'row', alignItems: 'center', marginBottom: 20,
+  /* ── Footer Épuré ── */
+  stageFooter: {
+    alignItems: 'center',
+    paddingTop: 4,
   },
-  navBtnOutline: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderWidth: 2, borderColor: '#D4E3F5', borderRadius: 12,
-    paddingHorizontal: 16, paddingVertical: 12,
+  qualificationThresholdIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  qualificationThresholdText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: 'rgba(255,255,255,0.8)',
+    letterSpacing: 0.4,
+  },
+
+  /* ── Modal Quit ── */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  quitModalBox: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  quitModalGradient: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  quitModalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: 8,
+  },
+  quitModalText: {
+    fontSize: 13,
+    color: '#94A3B8',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 18,
+  },
+  quitModalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+  },
+  quitCancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+  },
+  quitCancelText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  quitConfirmBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+  },
+  quitConfirmText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
+  /* ── Écran Résultats ── */
+  resultsHeader: {
+    paddingTop: 16,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  resultsTopBar: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  resultsBadgeWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  resultsBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  verdictIconBox: {
+    marginBottom: 10,
+  },
+  verdictCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verdictTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  verdictSub: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.75)',
+    textAlign: 'center',
+    marginBottom: 16,
+    paddingHorizontal: 16,
+  },
+  podiumRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    width: '100%',
+    justifyContent: 'space-around',
+  },
+  podiumStat: {
+    alignItems: 'center',
+  },
+  podiumLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.5)',
+    marginBottom: 2,
+  },
+  podiumVal: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  podiumDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+  },
+  goldDivider: {
+    height: 3,
+    backgroundColor: '#F5A623',
+    width: '100%',
+  },
+
+  /* Scroll Résultats */
+  resultsScroll: {
+    flex: 1,
+    backgroundColor: '#F4F8FF',
+  },
+  resultsScrollContainer: {
+    padding: 16,
+  },
+  bonusCard: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
+  bonusGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    gap: 12,
+  },
+  bonusTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
+  },
+  bonusAmount: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#FFD700',
+  },
+  bonusSub: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.85)',
+  },
+
+  cagnotteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    borderRadius: 14,
+    padding: 14,
+    gap: 12,
+    marginBottom: 14,
+  },
+  cagnotteIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(245,166,35,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cagnotteTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#F5A623',
+  },
+  cagnotteAmount: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#34D399',
+  },
+  cagnotteBadge: {
+    backgroundColor: 'rgba(52,211,153,0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  cagnotteBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#34D399',
+  },
+
+  withdrawalInfoCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#E8F0FE',
+    borderRadius: 12,
+    padding: 14,
+    gap: 10,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#C2D9FC',
+  },
+  withdrawalInfoTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#142E75',
+    marginBottom: 2,
+  },
+  withdrawalInfoText: {
+    fontSize: 12,
+    color: '#334155',
+    lineHeight: 18,
+  },
+
+  actionCardSuccess: {
     backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
   },
-  navBtnOutlineText: { fontSize: 14, fontWeight: '700', color: '#4A90D9' },
-  navBtnPrimary: { borderRadius: 12, overflow: 'hidden' },
-  navBtnDisabled: {},
-  navBtnGradient: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12,
+  unlockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(16,185,129,0.1)',
+    padding: 12,
+    borderRadius: 10,
+    marginBottom: 14,
   },
-  navBtnText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
-
-  /* Dots */
-  dotsRow: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center',
+  unlockText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#065F46',
   },
-  dot: {
-    width: 10, height: 10, borderRadius: 5,
-    backgroundColor: '#D4E3F5',
+  btnPrimary: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 8,
   },
-  dotActive: {
-    backgroundColor: '#1A3A8F', width: 22, borderRadius: 5,
+  btnPrimaryGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
   },
-  dotAnswered: { backgroundColor: '#34D399' },
-
-  /* Score (results header) */
-  scoreCircle: {
-    width: 110, height: 110, borderRadius: 55,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 3, borderColor: '#34D399',
-    alignItems: 'center', justifyContent: 'center',
-    alignSelf: 'center', marginTop: 16, marginBottom: 16,
-  },
-  scoreValue: {
-    fontSize: 34, fontWeight: '800', color: '#34D399',
-  },
-  scoreMax: {
-    fontSize: 14, color: 'rgba(255,255,255,0.50)',
-  },
-  scoreStatRow: {
-    flexDirection: 'row', alignItems: 'center',
-    alignSelf: 'center', gap: 0, marginBottom: 4,
-  },
-  scoreStat: { alignItems: 'center', paddingHorizontal: 20 },
-  scoreStatVal: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
-  scoreStatLabel: { fontSize: 11, color: 'rgba(255,255,255,0.50)', marginTop: 2 },
-  scoreStatDivider: {
-    width: 1, height: 30, backgroundColor: 'rgba(255,255,255,0.15)',
+  btnPrimaryText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 
-  /* Results white card */
-  resultsScroll: { flex: 1 },
-  resultCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 20,
-    padding: 24, alignItems: 'center', marginBottom: 20,
-    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10, shadowRadius: 12, elevation: 5,
+  actionCardFailure: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
   },
-  resultIconBox: {
-    width: 72, height: 72, borderRadius: 20,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 14,
+  btnSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    marginTop: 6,
   },
-  resultTitle: { fontSize: 22, fontWeight: '800', marginBottom: 8 },
-  resultSub: {
-    fontSize: 13, color: '#7FA5D0', textAlign: 'center', lineHeight: 20, marginBottom: 16,
-  },
-  nextChapterBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(74,144,217,0.10)',
-    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 20,
-  },
-  nextChapterText: { fontSize: 13, fontWeight: '600', color: '#4A90D9' },
-  primaryBtn: { borderRadius: 14, overflow: 'hidden', width: '100%' },
-  primaryBtnGradient: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14,
-  },
-  primaryBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
-
-  /* Retry options */
-  optionsWrap: { width: '100%', gap: 10 },
-  optionRow: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#F8FAFF', borderRadius: 14,
-    padding: 14, gap: 12, borderWidth: 1, borderColor: '#EBF2FF',
-  },
-  optionIconBox: {
-    width: 44, height: 44, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  optionTitle: { fontSize: 14, fontWeight: '700', color: '#0A1535', marginBottom: 2 },
-  optionHint: { fontSize: 12, color: '#7FA5D0' },
-
-  /* Corrections */
-  correctionsSection: { marginTop: 4, marginBottom: 4 },
-  correctionsTitle: {
-    fontSize: 16, fontWeight: '800', color: '#0A1535', marginBottom: 12,
-  },
-  correctionCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 12,
-    padding: 14, marginBottom: 8, borderLeftWidth: 4,
-    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
-  },
-  correctionHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-  },
-  correctionIconBox: {
-    width: 26, height: 26, borderRadius: 8,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  correctionQ: { fontSize: 14, fontWeight: '700', color: '#0A1535' },
-  correctionExp: {
-    fontSize: 12, color: '#7FA5D0', marginTop: 8, lineHeight: 18,
-    paddingLeft: 34,
+  btnSecondaryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#142E75',
   },
 });

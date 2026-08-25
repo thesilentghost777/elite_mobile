@@ -27,6 +27,17 @@ export interface User {
   solde_points: number;
   referral_code: string;
   referred_by?: string;
+  partner_id?: number;
+  partner?: {
+    id: number;
+    nom: string;
+    code_partenaire?: string;
+    telephone?: string;
+    email?: string;
+  };
+  ecole_partenaire?: string;
+  formation_status?: string;
+  formation_deadline?: string;
   correspondence_completed: boolean;
   profile_chosen: boolean;
   parcours_mode?: 'en_ligne' | 'presentiel' | 'externe';

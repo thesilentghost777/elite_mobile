@@ -61,13 +61,18 @@ export const CashCodeScreen: React.FC<CashCodeScreenProps> = ({ navigation }) =>
     }
     try {
       const result = await useCashCode(code.trim());
+      const message = result.message || `Code validé avec succès !${result.points_credites ? `\nVous avez reçu +${result.points_credites} points.` : ''}`;
       Alert.alert(
-        'Succès',
-        `Code utilisé avec succès !\nVous avez reçu ${result.points_credites} points.`,
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
+        'Code Validé 🎉',
+        message,
+        [{ text: 'Super !', onPress: () => navigation.goBack() }]
       );
     } catch (error: any) {
-      Alert.alert('Erreur', error.response?.data?.message || 'Code invalide ou déjà utilisé');
+      const msg =
+        error?.response?.data?.errors?.code?.[0] ||
+        error?.response?.data?.message ||
+        'Code caisse invalide ou déjà utilisé';
+      Alert.alert('Erreur', msg);
     }
   };
 

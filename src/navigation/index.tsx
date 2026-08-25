@@ -38,6 +38,7 @@ import { DepositScreen }      from '../screens/wallet/DepositScreen';
 import { CashCodeScreen }     from '../screens/wallet/CashCodeScreen';
 import { TransferScreen }     from '../screens/wallet/TransferScreen';
 import { TransactionsScreen } from '../screens/wallet/TransactionsScreen';
+import { InstallmentsScreen } from '../screens/wallet/InstallmentsScreen';
 
 // ── Other Screens ──────────────────────────────────────────────
 import { LibraryScreen }  from '../screens/library/LibraryScreen';
@@ -102,7 +103,7 @@ const TabNavigator = ({ navigation }: { navigation: any }) => {
 
   return (
     <View style={{ flex: 1, paddingTop: SAFE_TOP_PADDING, backgroundColor: COLORS.white }}>
-      <Tab.Navigator
+      <Tab.Navigator id="main-tabs"
         screenOptions={{
           tabBarStyle:            { backgroundColor: COLORS.white, elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 4, height: 62 },
           tabBarActiveTintColor:   COLORS.primary,
@@ -112,7 +113,7 @@ const TabNavigator = ({ navigation }: { navigation: any }) => {
           tabBarItemStyle:        { paddingVertical: 6 },
           tabBarPressColor:       COLORS.primary + '15',
           tabBarPressOpacity:     0.8,
-          swipeEnabled:           true,
+          swipeEnabled:           false,
           tabBarScrollEnabled:    false,
         }}
       >
@@ -196,7 +197,7 @@ const TabNavigator = ({ navigation }: { navigation: any }) => {
 
 // ── Auth Navigator ─────────────────────────────────────────────
 export const AuthNavigator = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
+  <Stack.Navigator id="auth-stack" screenOptions={{ headerShown: false }}>
     <Stack.Screen name="Welcome"         component={WelcomeScreen} />
     <Stack.Screen name="Login"           component={LoginScreen} />
     <Stack.Screen name="Register"        component={RegisterScreen} />
@@ -212,7 +213,7 @@ interface CorrespondenceNavigatorProps {
 export const CorrespondenceNavigator = ({
   initialScreen = 'Correspondence',
 }: CorrespondenceNavigatorProps) => (
-  <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={initialScreen}>
+  <Stack.Navigator id="correspondence-stack" screenOptions={{ headerShown: false }} initialRouteName={initialScreen}>
     <Stack.Screen name="Correspondence"        component={CorrespondenceScreen} />
     <Stack.Screen name="CorrespondenceResults" component={CorrespondenceResultsScreen} />
     <Stack.Screen name="PathChoice"            component={PathChoiceScreen} />
@@ -224,7 +225,7 @@ export const MainNavigator = () => {
   const { needsCompletion, setNeedsCompletion } = useAuthStore();
 
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <Stack.Navigator id="main-stack" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       {/* ── Si le profil social est incomplet, on bloque sur cet écran ── */}
       {needsCompletion ? (
         <Stack.Screen name="SocialProfileCompletion" options={{ animation: 'fade' }}>
@@ -254,10 +255,12 @@ export const MainNavigator = () => {
           <Stack.Screen name="PackModules"    component={PackModulesScreen} />
           <Stack.Screen name="ModuleChapters" component={ModuleChaptersScreen} />
           <Stack.Screen name="ChapterLessons" component={ChapterLessonsScreen} />
+          <Stack.Screen name="ModuleLessons"  component={ChapterLessonsScreen} />
           <Stack.Screen name="Lesson"         component={LessonScreen} />
           <Stack.Screen name="Quiz"           component={QuizScreen} />
 
           <Stack.Screen name="Wallet"       component={WalletScreen} />
+          <Stack.Screen name="Installments" component={InstallmentsScreen} />
           <Stack.Screen name="Deposit"      component={DepositScreen} />
           <Stack.Screen name="CashCode"     component={CashCodeScreen} />
           <Stack.Screen name="Transfer"     component={TransferScreen} />

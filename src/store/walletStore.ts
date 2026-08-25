@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { api } from '../services/api';
 
-interface Formation {
+export interface Formation {
   pack_id: number;
   pack_nom: string;
   progression: number;
 }
 
-interface Transaction {
+export interface Transaction {
   id: number;
   type: string;
   type_label: string;
@@ -20,16 +20,39 @@ interface Transaction {
   created_at?: string;
 }
 
+export interface PlanInstallment {
+  id: number;
+  libelle: string;
+  montant_fcfa: number | string;
+  delai_jours: number;
+  ordre: number;
+}
+
+export interface UserPaymentInstallment {
+  id: number;
+  user_pack_id: number;
+  plan_installment_id: number;
+  montant_fcfa: number | string;
+  due_at: string;
+  paid_at?: string | null;
+  statut: 'en_attente' | 'paye' | 'en_retard' | string;
+  plan_installment?: PlanInstallment;
+}
+
 interface WalletState {
+  points: number;
   soldeFcfa: number;
+  tauxConversion: number;
   formations: Formation[];
   totalFormations: number;
   accountActivated: boolean;
   balance: number;
   equivalentFcfa: number;
   transactions: Transaction[];
+  installments: UserPaymentInstallment[];
   allTransactions: Transaction[];
   isLoading: boolean;
+  isPayingInstallmentId: number | null;
 
   fetchBalance: () => Promise<void>;
   initiateDeposit: (montant: number) => Promise<any>;
@@ -38,11 +61,17 @@ interface WalletState {
   checkPaymentStatus: (paymentToken: string) => Promise<any>;
   useCashCode: (code: string) => Promise<any>;
   fetchTransactions: (params?: { type?: string; page?: number }) => Promise<void>;
+  fetchInstallments: () => Promise<void>;
+  payInstallment: (id: number) => Promise<any>;
+  findUser: (telephone: string) => Promise<any>;
+  transfer: (receiverPhone: string, points: number, motif?: string) => Promise<any>;
   filterTransactions: (type: string) => void;
 }
 
 export const useWalletStore = create<WalletState>((set, get) => ({
+  points: 0,
   soldeFcfa: 0,
+  tauxConversion: 1,
   formations: [],
   totalFormations: 0,
   accountActivated: false,
@@ -50,7 +79,9 @@ export const useWalletStore = create<WalletState>((set, get) => ({
   equivalentFcfa: 0,
   transactions: [],
   allTransactions: [],
+  installments: [],
   isLoading: false,
+  isPayingInstallmentId: null,
 
   fetchBalance: async () => {
     try {
@@ -68,8 +99,12 @@ export const useWalletStore = create<WalletState>((set, get) => ({
           ? parseFloat(data.solde_fcfa)
           : (data.solde_fcfa ?? 0);
 
+      const taux = Number(data.taux_conversion ?? 1);
+
       set({
+        points: Number(data.points ?? 0),
         soldeFcfa: isNaN(soldeFcfa) ? 0 : soldeFcfa,
+        tauxConversion: isNaN(taux) || taux <= 0 ? 1 : taux,
         formations: data.formations ?? [],
         totalFormations: data.total_formations ?? 0,
         accountActivated: data.account_activated ?? false,
@@ -94,14 +129,12 @@ export const useWalletStore = create<WalletState>((set, get) => ({
    */
   purchasePackWithBalance: async (packId: number) => {
     const response = await api.initiatePackPayment(packId);
-    // Rafraîchir le solde après achat
     if (response.data?.success) {
       await get().fetchBalance();
     }
     return response.data;
   },
 
-  // Alias pour compatibilité avec les anciens appels
   initiatePackPayment: async (packId: number) => {
     return get().purchasePackWithBalance(packId);
   },
@@ -113,6 +146,40 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
   useCashCode: async (code: string) => {
     const response = await api.useCashCode(code);
+    return response.data;
+  },
+
+  fetchInstallments: async () => {
+    try {
+      const response = await api.getInstallments();
+      const list = response.data?.data ?? [];
+      set({ installments: Array.isArray(list) ? list : [] });
+    } catch (error) {
+      console.error('Error fetching installments:', error);
+    }
+  },
+
+  payInstallment: async (id: number) => {
+    set({ isPayingInstallmentId: id });
+    try {
+      const response = await api.payInstallment(id);
+      await Promise.all([get().fetchBalance(), get().fetchInstallments()]);
+      set({ isPayingInstallmentId: null });
+      return response.data;
+    } catch (error) {
+      set({ isPayingInstallmentId: null });
+      throw error;
+    }
+  },
+
+  findUser: async (telephone: string) => {
+    const response = await api.findUser(telephone);
+    return response.data;
+  },
+
+  transfer: async (receiverPhone: string, points: number, motif?: string) => {
+    const response = await api.transfer(receiverPhone, points, motif);
+    await get().fetchBalance();
     return response.data;
   },
 
@@ -144,8 +211,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       set({ transactions: allTransactions });
     } else {
       const filtered = allTransactions.filter((t) => {
-        const tt = t.type.toLowerCase().replace(/_/g, '');
-        const ft = type.toLowerCase().replace(/_/g, '');
+        const tt = (t.type || '').toLowerCase().replace(/_/g, '');
+        const ft = (type || '').toLowerCase().replace(/_/g, '');
         return tt.includes(ft) || ft.includes(tt);
       });
       set({ transactions: filtered });
