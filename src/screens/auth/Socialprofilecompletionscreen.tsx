@@ -35,6 +35,7 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
     prenom:                user?.prenom || '',
     dernier_diplome:       '',
     ville:                 user?.ville  || '',
+    telephone:             user?.telephone || '',
     referral_code:         '',
     password:              '',
     password_confirmation: '',
@@ -108,6 +109,7 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
     if (!form.prenom.trim())   e.prenom          = 'Prénom requis';
     if (!form.dernier_diplome) e.dernier_diplome = 'Niveau requis';
     if (!form.ville.trim())    e.ville           = 'Ville requise';
+    if (!form.telephone.trim()) e.telephone = 'Numéro WhatsApp requis';
     if (!form.referral_code.trim()) {
       e.referral_code = 'Code de parrainage ou centre partenaire obligatoire';
     } else if (codeInfo && !codeInfo.valid) {
@@ -160,6 +162,7 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
         prenom: form.prenom.trim(),
         dernier_diplome: form.dernier_diplome,
         ville: form.ville.trim(),
+        telephone: form.telephone.trim(),
         referral_code: refCode,
       };
       if (form.password) {
@@ -169,6 +172,11 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
 
       const response = await api.completeSocialProfile(payload);
       updateUser(response.data.data.user);
+
+      if (response.data.data.needs_otp && response.data.data.telephone) {
+        navigation.navigate('WhatsappOtpVerification', { telephone: response.data.data.telephone });
+        return;
+      }
 
       if (onCompleted) {
         onCompleted();
@@ -239,6 +247,23 @@ export const SocialProfileCompletionScreen: React.FC<Props> = ({ navigation, onC
               {errors.nom ? <Text style={s.error}>{errors.nom}</Text> : null}
             </View>
           </View>
+
+          <Text style={[s.label, { marginTop: SPACING.md }]}>Téléphone WhatsApp</Text>
+          <View style={[s.inputWrap, errors.telephone && { borderColor: '#EF4444' }]}>
+            <Text style={s.phonePrefix}>+237</Text>
+            <TextInput
+              style={s.input}
+              value={form.telephone}
+              onChangeText={value => update('telephone', value.replace(/\D/g, ''))}
+              placeholder="6XXXXXXXX"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="phone-pad"
+              maxLength={9}
+              editable={!loading}
+            />
+          </View>
+          {errors.telephone ? <Text style={s.error}>{errors.telephone}</Text> : null}
+          <Text style={s.hintText}>Un code obligatoire sera envoyé sur WhatsApp pour sécuriser votre compte.</Text>
 
           {/* ── Niveau d'études ── */}
           <Text style={[s.label, { marginTop: SPACING.md }]}>Niveau d'études</Text>
@@ -407,6 +432,7 @@ const s = StyleSheet.create({
   form:              { padding: 24 },
   row:               { flexDirection: 'row' },
   label:             { fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 6 },
+  phonePrefix:       { color: '#344054', fontSize: 14, fontWeight: '600', paddingLeft: 14, paddingRight: 4 },
   inputWrap:         { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, borderWidth: 1.5, borderColor: '#E5E7EB', overflow: 'hidden' },
   inputIcon:         { paddingLeft: 14 },
   input:             { flex: 1, fontSize: 15, color: '#111827', paddingVertical: 14, paddingHorizontal: 12 },

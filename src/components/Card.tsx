@@ -152,6 +152,7 @@ interface PackCardProps {
     slug?: string;
     description?: string;
     image_url?: string;
+    banner_url?: string;
     category?: string | { id: number; nom: string };
     prix_points: number;
     niveau_requis?: string;
@@ -188,6 +189,7 @@ export const PackCard: React.FC<PackCardProps> = ({
   };
 
   const categoryName = getCategoryName();
+  const imageUrl = pack.banner_url || pack.image_url;
 
   return (
     <TouchableOpacity
@@ -213,9 +215,9 @@ export const PackCard: React.FC<PackCardProps> = ({
         </View>
       )}
 
-      {pack.image_url ? (
+      {imageUrl ? (
         <Image
-          source={{ uri: pack.image_url }}
+          source={{ uri: imageUrl }}
           style={[styles.packImage, isOwned && styles.packImageOwned]}
           resizeMode="cover"
         />

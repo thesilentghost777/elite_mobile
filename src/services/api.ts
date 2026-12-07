@@ -33,8 +33,7 @@ class ApiService {
 async register(data: {
   nom: string;
   prenom: string;
-  telephone?: string;
-  email?: string;
+  telephone: string;
   dernier_diplome: string;
   ville: string;
   password: string;
@@ -48,7 +47,7 @@ async login(params: { telephone?: string; email?: string; password: string }) {
   return this.api.post('/auth/login', params);
 }
 
-async socialLogin(firebaseToken: string, provider: 'google' | 'apple') {
+async socialLogin(firebaseToken: string, provider: 'apple') {
   return this.api.post('/auth/social-login', { firebase_token: firebaseToken, provider });
 }
 
@@ -60,13 +59,31 @@ async resendEmailOtp(email: string) {
   return this.api.post('/auth/resend-email-otp', { email });
 }
 
+async verifyWhatsappOtp(telephone: string, code: string) {
+  return this.api.post('/auth/verify-whatsapp-otp', { telephone, code });
+}
+
+async resendWhatsappOtp(telephone: string) {
+  return this.api.post('/auth/resend-whatsapp-otp', { telephone });
+}
+
+async requestWhatsappPasswordReset(telephone: string) {
+  return this.api.post('/auth/forgot-password-whatsapp', { telephone });
+}
+
+async resetPasswordWithWhatsappOtp(data: {
+  telephone: string; code: string; password: string; password_confirmation: string;
+}) {
+  return this.api.post('/auth/reset-password-whatsapp', data);
+}
+
 async completeSocialProfile(data: {
   nom: string;
   prenom: string;
   dernier_diplome: string;
   ville: string;
   referral_code?: string;
-  telephone?: string;
+  telephone: string;
   password?: string;
   password_confirmation?: string;
 }) {
@@ -214,6 +231,23 @@ async checkReferralCode(code: string) {
 
   async getRecommendedPacks() {
     return this.api.get('/packs/recommended');
+  }
+
+  async getActiveAdvertisement() {
+    return this.api.get('/dashboard/advertisement');
+  }
+
+  // CFPAM (Clario) : notifications du tableau de bord et matricule étudiant
+  async getCfpamNotifications() {
+    return this.api.get('/cfpam/notifications');
+  }
+
+  async getCfpamMatricule(matricule: string) {
+    return this.api.get(`/cfpam/matricule/${encodeURIComponent(matricule)}`);
+  }
+
+  async redeemCfpamMatricule(matricule: string) {
+    return this.api.post(`/cfpam/matricule/${encodeURIComponent(matricule)}/redeem`);
   }
 
   async purchasePack(id: number) {

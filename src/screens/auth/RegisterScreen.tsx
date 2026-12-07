@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SPACING } from '../../constants/theme';
 import { useAuthStore } from '../../store/authStore';
 import { api } from '../../services/api';
 
@@ -23,8 +22,7 @@ import { api } from '../../services/api';
 // ─────────────────────────────────────────────────────────
 
 const { width: W, height: H } = Dimensions.get('window');
-type RegMethod = 'telephone' | 'email';
-
+const TOTAL_STEPS = 8;
 const NIVEAUX = [
   { value: 'primaire',      label: 'Primaire',      icon: 'book-outline' as const },
   { value: 'secondaire',    label: 'Secondaire',    icon: 'school-outline' as const },
@@ -32,17 +30,21 @@ const NIVEAUX = [
 ];
 
 const STEPS = [
-  { icon: 'person-outline'      as const, label: 'Identité',  title: 'Informations personnelles' },
-  { icon: 'school-outline'      as const, label: 'Parcours',  title: 'Études & localisation'     },
-  { icon: 'lock-closed-outline' as const, label: 'Sécurité',  title: 'Mot de passe & parrainage' },
+  { icon: 'person-outline'      as const, label: 'Prénom',       title: 'Comment vous appelez-vous ?' },
+  { icon: 'person-outline'      as const, label: 'Nom',          title: 'Quel est votre nom ?' },
+  { icon: 'call-outline'        as const, label: 'WhatsApp',     title: 'Votre numéro WhatsApp' },
+  { icon: 'school-outline'      as const, label: 'Études',       title: 'Votre niveau d’études' },
+  { icon: 'location-outline'    as const, label: 'Ville',        title: 'Où habitez-vous ?' },
+  { icon: 'lock-closed-outline' as const, label: 'Mot de passe', title: 'Choisissez un mot de passe' },
+  { icon: 'lock-closed-outline' as const, label: 'Confirmation', title: 'Confirmez votre mot de passe' },
+  { icon: 'people-outline'      as const, label: 'Parrainage',   title: 'Votre code de parrainage' },
 ];
 
 interface Props { navigation: any; }
 
 export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
-  const { register, loginWithGoogle, loginWithApple } = useAuthStore();
+  const { register } = useAuthStore();
 
-  const [method,  setMethod]  = useState<RegMethod>('telephone');
   const [step,    setStep]    = useState(1);
   const [loading, setLoading] = useState(false);
   const [errors,  setErrors]  = useState<Record<string, string>>({});
@@ -53,7 +55,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const latestCodeRef = useRef<string>('');
 
   const [form, setForm] = useState({
-    nom: '', prenom: '', telephone: '', email: '',
+    nom: '', prenom: '', telephone: '',
     dernier_diplome: '', ville: '',
     password: '', password_confirmation: '', referral_code: '',
   });
@@ -75,6 +77,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     const code = val.toUpperCase().trim();
     update('referral_code', code);
     latestCodeRef.current = code;
+    setCodeInfo(null);
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -120,106 +123,79 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-  const validateStep1 = () => {
+  const validateCurrentStep = () => {
     const e: Record<string, string> = {};
-    if (!form.nom.trim())    e.nom    = 'Nom requis';
-    if (!form.prenom.trim()) e.prenom = 'Prénom requis';
-    if (method === 'telephone') {
-      if (!form.telephone.trim()) e.telephone = 'Numéro requis';
-    } else {
-      if (!form.email.trim() || !form.email.includes('@')) e.email = 'Email invalide';
+    switch (step) {
+      case 1:
+        if (!form.prenom.trim()) e.prenom = 'Prénom requis';
+        break;
+      case 2:
+        if (!form.nom.trim()) e.nom = 'Nom requis';
+        break;
+      case 3:
+        if (!/^\d{9}$/.test(form.telephone)) e.telephone = 'Saisissez les 9 chiffres de votre numéro WhatsApp';
+        break;
+      case 4:
+        if (!form.dernier_diplome) e.dernier_diplome = 'Sélectionnez un niveau';
+        break;
+      case 5:
+        if (!form.ville.trim()) e.ville = 'Ville requise';
+        break;
+      case 6:
+        if (!form.password || form.password.length < 6) e.password = 'Minimum 6 caractères';
+        break;
+      case 7:
+        if (form.password !== form.password_confirmation) e.password_confirmation = 'Les mots de passe ne correspondent pas';
+        break;
+      case 8:
+        if (!form.referral_code.trim()) e.referral_code = 'Code de parrainage ou de centre partenaire obligatoire';
+        break;
     }
-    setErrors(e); return Object.keys(e).length === 0;
-  };
-
-  const validateStep2 = () => {
-    const e: Record<string, string> = {};
-    if (!form.dernier_diplome) e.dernier_diplome = 'Sélectionnez un niveau';
-    if (!form.ville.trim())    e.ville           = 'Ville requise';
-    setErrors(e); return Object.keys(e).length === 0;
-  };
-
-  const validateStep3 = () => {
-    const e: Record<string, string> = {};
-    if (!form.password || form.password.length < 6) e.password = 'Minimum 6 caractères';
-    if (form.password !== form.password_confirmation) e.password_confirmation = 'Mots de passe différents';
-    if (!form.referral_code.trim()) {
-      e.referral_code = 'Code de parrainage ou de centre partenaire obligatoire';
-    } else if (codeInfo && !codeInfo.valid) {
-      e.referral_code = codeInfo.message || 'Code invalide ou centre partenaire introuvable';
-    }
-    setErrors(e); return Object.keys(e).length === 0;
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const nextStep = () => {
-    if (step === 1 && validateStep1()) setStep(2);
-    else if (step === 2 && validateStep2()) setStep(3);
+    if (!validateCurrentStep()) return;
+    if (step === TOTAL_STEPS) {
+      handleRegister();
+      return;
+    }
+    setStep(current => current + 1);
   };
 
   const handleRegister = async () => {
-    if (loading) return;
+    if (loading || !validateCurrentStep()) return;
 
     const refCode = form.referral_code.trim().toUpperCase();
-    if (!refCode) {
-      setErrors(e => ({ ...e, referral_code: 'Code de parrainage ou de centre partenaire obligatoire' }));
-      return;
-    }
-
-    // Si le code n'est pas encore validé, on le vérifie immédiatement
-    if (!codeInfo || !codeInfo.valid) {
-      setLoading(true);
-      try {
-        const res = await api.checkReferralCode(refCode);
-        if (!res.data?.data?.valid) {
-          setErrors(e => ({ ...e, referral_code: res.data?.data?.message || 'Code invalide ou centre partenaire introuvable' }));
-          setLoading(false);
-          return;
-        }
-        setCodeInfo({ valid: true, label: res.data.data.label });
-      } catch (err: any) {
-        const msg = err?.response?.data?.data?.message || err?.response?.data?.message || 'Code invalide ou centre partenaire introuvable';
-        setErrors(e => ({ ...e, referral_code: msg }));
-        setLoading(false);
-        return;
-      }
-    }
-
-    if (!validateStep3()) {
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     try {
-      const payload: any = {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      setCodeChecking(false);
+
+      if (!codeInfo?.valid) {
+        const response = await api.checkReferralCode(refCode);
+        if (!response.data?.data?.valid) {
+          const message = response.data?.data?.message || 'Code invalide ou centre partenaire introuvable';
+          setCodeInfo({ valid: false, message });
+          setErrors({ referral_code: message });
+          return;
+        }
+        setCodeInfo({ valid: true, label: response.data.data.label });
+      }
+
+      const result = await register({
         nom: form.nom.trim(), prenom: form.prenom.trim(),
         dernier_diplome: form.dernier_diplome, ville: form.ville.trim(),
         password: form.password, password_confirmation: form.password_confirmation,
         referral_code: refCode,
-      };
-      if (method === 'telephone') payload.telephone = form.telephone.trim();
-      else payload.email = form.email.trim().toLowerCase();
-
-      const result = await register(payload);
-      if (result.needsOtp && result.email)
-        navigation.navigate('OtpVerification', { email: result.email });
+        telephone: form.telephone.trim(),
+      });
+      if (result.needsWhatsappOtp && result.telephone)
+        navigation.navigate('WhatsappOtpVerification', { telephone: result.telephone });
     } catch (err: any) {
       Alert.alert('Erreur', err?.response?.data?.message || err.message || "Erreur d'inscription");
     } finally { setLoading(false); }
-  };
-
-  const handleGoogle = async () => {
-    if (loading) return; setLoading(true);
-    try { await loginWithGoogle(); }
-    catch (err: any) { Alert.alert('Erreur Google', err.message || 'Connexion échouée'); }
-    finally { setLoading(false); }
-  };
-
-  const handleApple = async () => {
-    if (loading) return; setLoading(true);
-    try { await loginWithApple(); }
-    catch (err: any) { Alert.alert('Erreur Apple', err.message || 'Connexion échouée'); }
-    finally { setLoading(false); }
   };
 
   // Silhouette Afrique — quasi invisible en fond d'en-tête
@@ -232,245 +208,199 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     [3,6],[4,6],[5,6],[3,7],[4,7],[5,7],[4,8],[5,8],[4,9],
   ];
 
-  // ── Étape 1 ──────────────────────────────────────────────
-  const renderStep1 = () => (
+  const renderTextField = (
+    field: 'prenom' | 'nom' | 'ville',
+    label: string,
+    placeholder: string,
+    icon: 'person-outline' | 'location-outline',
+  ) => (
     <>
-      {/* Toggle méthode */}
-      <View style={s.toggle}>
-        {(['telephone', 'email'] as RegMethod[]).map(m => (
-          <TouchableOpacity
-            key={m}
-            style={[s.toggleBtn, method === m && s.toggleBtnActive]}
-            onPress={() => { setMethod(m); setErrors({}); }}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name={m === 'telephone' ? 'call-outline' : 'mail-outline'}
-              size={14}
-              color={method === m ? '#FFFFFF' : '#4A6FA8'}
-            />
-            <Text style={[s.toggleText, method === m && s.toggleTextActive]}>
-              {m === 'telephone' ? 'Téléphone' : 'Email'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Nom + Prénom */}
-      <View style={s.row}>
-        <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Nom</Text>
-          <View style={[s.inputWrap, errors.nom && s.inputErr]}>
-            <View style={s.iconBox}><Ionicons name="person-outline" size={16} color="#2E6CB8" /></View>
-            <TextInput style={s.input} placeholder="Dupont" placeholderTextColor="#A8C0E0"
-              value={form.nom} onChangeText={v => update('nom', v)} editable={!loading} />
-          </View>
-          {errors.nom ? <View style={s.errorRow}><Ionicons name="alert-circle-outline" size={13} color="#E24B4A" /><Text style={s.errorText}>{errors.nom}</Text></View> : null}
-        </View>
-        <View style={{ width: 10 }} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.fieldLabel}>Prénom</Text>
-          <View style={[s.inputWrap, errors.prenom && s.inputErr]}>
-            <View style={s.iconBox}><Ionicons name="person-outline" size={16} color="#2E6CB8" /></View>
-            <TextInput style={s.input} placeholder="Jean" placeholderTextColor="#A8C0E0"
-              value={form.prenom} onChangeText={v => update('prenom', v)} editable={!loading} />
-          </View>
-          {errors.prenom ? <View style={s.errorRow}><Ionicons name="alert-circle-outline" size={13} color="#E24B4A" /><Text style={s.errorText}>{errors.prenom}</Text></View> : null}
-        </View>
-      </View>
-
-      {/* Identifiant */}
-      <Text style={[s.fieldLabel, { marginTop: 8 }]}>
-        {method === 'telephone' ? 'Téléphone' : 'Adresse email'}
-      </Text>
-      {method === 'telephone' ? (
-        <View style={[s.inputWrap, errors.telephone && s.inputErr]}>
-          <View style={s.phonePrefix}>
-            <Text style={{ fontSize: 16 }}>🇨🇲</Text>
-            <Text style={s.prefixCode}>+237</Text>
-            <View style={s.prefixDivider} />
-          </View>
-          <TextInput style={s.input} placeholder="6XXXXXXXX" placeholderTextColor="#A8C0E0"
-            value={form.telephone} onChangeText={v => update('telephone', v)}
-            keyboardType="phone-pad" maxLength={9} editable={!loading} />
-        </View>
-      ) : (
-        <View style={[s.inputWrap, errors.email && s.inputErr]}>
-          <View style={s.iconBox}><Ionicons name="mail-outline" size={16} color="#2E6CB8" /></View>
-          <TextInput style={s.input} placeholder="votre@email.com" placeholderTextColor="#A8C0E0"
-            value={form.email} onChangeText={v => update('email', v)}
-            keyboardType="email-address" autoCapitalize="none" editable={!loading} />
-        </View>
-      )}
-      {(errors.telephone || errors.email) ? (
-        <View style={s.errorRow}>
-          <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{errors.telephone || errors.email}</Text>
-        </View>
-      ) : null}
-
-      {/* Social */}
-      <View style={s.divider}>
-        <View style={s.dividerLine} />
-        <Text style={s.dividerLabel}>ou continuer avec</Text>
-        <View style={s.dividerLine} />
-      </View>
-      <View style={s.socialRow}>
-        <TouchableOpacity style={s.socialBtn} onPress={handleGoogle} disabled={loading} activeOpacity={0.8}>
-          <Text style={s.googleG}>G</Text>
-          <Text style={s.socialBtnText}>Google</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.socialBtn} onPress={handleApple} disabled={loading} activeOpacity={0.8}>
-          <Ionicons name="logo-apple" size={16} color="#0A1535" />
-          <Text style={s.socialBtnText}>Apple</Text>
-        </TouchableOpacity>
-      </View>
-    </>
-  );
-
-  // ── Étape 2 ──────────────────────────────────────────────
-  const renderStep2 = () => (
-    <>
-      <Text style={s.fieldLabel}>Niveau d'études</Text>
-      <View style={s.diplomeGrid}>
-        {NIVEAUX.map(n => {
-          const active = form.dernier_diplome === n.value;
-          return (
-            <TouchableOpacity
-              key={n.value}
-              style={[s.diplomeItem, active && s.diplomeItemActive]}
-              onPress={() => update('dernier_diplome', n.value)}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              <Ionicons name={n.icon} size={18} color={active ? '#FFFFFF' : '#2E6CB8'} />
-              <Text style={[s.diplomeText, active && s.diplomeTextActive]}>{n.label}</Text>
-              {active && (
-                <View style={s.checkBadge}>
-                  <Ionicons name="checkmark" size={11} color="#1A3A8F" />
-                </View>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-      {errors.dernier_diplome ? (
-        <View style={[s.errorRow, { marginBottom: 12 }]}>
-          <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{errors.dernier_diplome}</Text>
-        </View>
-      ) : <View style={{ height: 16 }} />}
-
-      <Text style={s.fieldLabel}>Ville</Text>
-      <View style={[s.inputWrap, errors.ville && s.inputErr]}>
-        <View style={s.iconBox}><Ionicons name="location-outline" size={16} color="#2E6CB8" /></View>
-        <TextInput style={s.input} placeholder="Douala, Yaoundé…" placeholderTextColor="#A8C0E0"
-          value={form.ville} onChangeText={v => update('ville', v)} editable={!loading} />
-      </View>
-      {errors.ville ? (
-        <View style={s.errorRow}>
-          <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{errors.ville}</Text>
-        </View>
-      ) : null}
-    </>
-  );
-
-  // ── Étape 3 ──────────────────────────────────────────────
-  const renderStep3 = () => (
-    <>
-      <Text style={s.fieldLabel}>Mot de passe</Text>
-      <View style={[s.inputWrap, errors.password && s.inputErr]}>
-        <View style={s.iconBox}><Ionicons name="lock-closed-outline" size={16} color="#2E6CB8" /></View>
-        <TextInput style={s.input} placeholder="Minimum 6 caractères" placeholderTextColor="#A8C0E0"
-          value={form.password} onChangeText={v => update('password', v)}
-          secureTextEntry={!showPwd} editable={!loading} />
-        <TouchableOpacity onPress={() => setShowPwd(p => !p)} style={s.eyeBtn}>
-          <Ionicons name={showPwd ? 'eye-outline' : 'eye-off-outline'} size={16} color="#7FA5D0" />
-        </TouchableOpacity>
-      </View>
-      {errors.password ? (
-        <View style={[s.errorRow, { marginBottom: 12 }]}>
-          <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{errors.password}</Text>
-        </View>
-      ) : <View style={{ height: 12 }} />}
-
-      <Text style={s.fieldLabel}>Confirmer le mot de passe</Text>
-      <View style={[s.inputWrap, errors.password_confirmation && s.inputErr]}>
-        <View style={s.iconBox}><Ionicons name="lock-closed-outline" size={16} color="#2E6CB8" /></View>
-        <TextInput style={s.input} placeholder="Retapez votre mot de passe" placeholderTextColor="#A8C0E0"
-          value={form.password_confirmation} onChangeText={v => update('password_confirmation', v)}
-          secureTextEntry={!showPwd2} editable={!loading} />
-        <TouchableOpacity onPress={() => setShowPwd2(p => !p)} style={s.eyeBtn}>
-          <Ionicons name={showPwd2 ? 'eye-outline' : 'eye-off-outline'} size={16} color="#7FA5D0" />
-        </TouchableOpacity>
-      </View>
-      {errors.password_confirmation ? (
-        <View style={[s.errorRow, { marginBottom: 12 }]}>
-          <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{errors.password_confirmation}</Text>
-        </View>
-      ) : <View style={{ height: 12 }} />}
-
-      <Text style={s.fieldLabel}>
-        Code de parrainage / Centre partenaire <Text style={{ color: '#E24B4A' }}>*</Text>
-      </Text>
-      <View style={[s.inputWrap, (errors.referral_code || (codeInfo && !codeInfo.valid)) && s.inputErr]}>
-        <View style={s.iconBox}><Ionicons name="people-outline" size={16} color="#2E6CB8" /></View>
+      <Text style={s.fieldLabel}>{label}</Text>
+      <View style={[s.inputWrap, errors[field] && s.inputErr]}>
+        <View style={s.iconBox}><Ionicons name={icon} size={16} color="#2E6CB8" /></View>
         <TextInput
           style={s.input}
-          placeholder="Ex: CFPAM-DLA ou code parrain"
+          placeholder={placeholder}
           placeholderTextColor="#A8C0E0"
-          value={form.referral_code}
-          onChangeText={handleCodeChange}
-          autoCapitalize="characters"
+          value={form[field]}
+          onChangeText={value => update(field, value)}
+          onSubmitEditing={nextStep}
+          returnKeyType="next"
           editable={!loading}
+          autoCapitalize="words"
         />
-        {codeChecking ? (
-          <ActivityIndicator size="small" color="#2E6CB8" style={{ marginRight: 12 }} />
-        ) : form.referral_code ? (
-          <TouchableOpacity onPress={() => { update('referral_code', ''); setCodeInfo(null); }} style={s.eyeBtn}>
-            <Ionicons name="close-circle-outline" size={16} color="#7FA5D0" />
-          </TouchableOpacity>
-        ) : null}
       </View>
-
-      {codeInfo?.valid && (
-        <View style={s.successRow}>
-          <Ionicons name="checkmark-circle" size={15} color="#16803C" />
-          <Text style={s.successText}>{codeInfo.label}</Text>
-        </View>
-      )}
-
-      {codeInfo && !codeInfo.valid && (
+      {errors[field] ? (
         <View style={s.errorRow}>
           <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{codeInfo.message || 'Code invalide ou centre introuvable'}</Text>
-        </View>
-      )}
-
-      {errors.referral_code ? (
-        <View style={s.errorRow}>
-          <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
-          <Text style={s.errorText}>{errors.referral_code}</Text>
+          <Text style={s.errorText}>{errors[field]}</Text>
         </View>
       ) : null}
-
-      <Text style={s.hintText}>
-        Entrez le code fourni par votre centre partenaire ou votre parrain pour rattacher votre compte et vos cours.
-      </Text>
     </>
   );
+
+  const renderCurrentStep = () => {
+    switch (step) {
+      case 1:
+        return renderTextField('prenom', 'Prénom', 'Ex. : Jean', 'person-outline');
+      case 2:
+        return renderTextField('nom', 'Nom', 'Ex. : Dupont', 'person-outline');
+      case 3:
+        return (
+          <>
+            <Text style={s.fieldLabel}>Numéro WhatsApp</Text>
+            <View style={[s.inputWrap, errors.telephone && s.inputErr]}>
+              <View style={s.phonePrefix}>
+                <Text style={{ fontSize: 16 }}>🇨🇲</Text>
+                <Text style={s.prefixCode}>+237</Text>
+                <View style={s.prefixDivider} />
+              </View>
+              <TextInput
+                style={s.input}
+                placeholder="6XXXXXXXX"
+                placeholderTextColor="#A8C0E0"
+                value={form.telephone}
+                onChangeText={value => update('telephone', value.replace(/\D/g, '').slice(0, 9))}
+                keyboardType="phone-pad"
+                maxLength={9}
+                returnKeyType="next"
+                onSubmitEditing={nextStep}
+                editable={!loading}
+              />
+            </View>
+            {errors.telephone ? (
+              <View style={s.errorRow}>
+                <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
+                <Text style={s.errorText}>{errors.telephone}</Text>
+              </View>
+            ) : null}
+          </>
+        );
+      case 4:
+        return (
+          <>
+            <Text style={s.fieldLabel}>Niveau d’études</Text>
+            <View style={s.diplomeGrid}>
+              {NIVEAUX.map(level => {
+                const active = form.dernier_diplome === level.value;
+                return (
+                  <TouchableOpacity
+                    key={level.value}
+                    style={[s.diplomeItem, active && s.diplomeItemActive]}
+                    onPress={() => update('dernier_diplome', level.value)}
+                    disabled={loading}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name={level.icon} size={18} color={active ? '#FFFFFF' : '#2E6CB8'} />
+                    <Text style={[s.diplomeText, active && s.diplomeTextActive]}>{level.label}</Text>
+                    {active && <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {errors.dernier_diplome ? (
+              <View style={s.errorRow}>
+                <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
+                <Text style={s.errorText}>{errors.dernier_diplome}</Text>
+              </View>
+            ) : null}
+          </>
+        );
+      case 5:
+        return renderTextField('ville', 'Ville', 'Ex. : Douala', 'location-outline');
+      case 6:
+        return (
+          <>
+            <Text style={s.fieldLabel}>Mot de passe</Text>
+            <View style={[s.inputWrap, errors.password && s.inputErr]}>
+              <View style={s.iconBox}><Ionicons name="lock-closed-outline" size={16} color="#2E6CB8" /></View>
+              <TextInput
+                style={s.input}
+                placeholder="Au moins 6 caractères"
+                placeholderTextColor="#A8C0E0"
+                value={form.password}
+                onChangeText={value => update('password', value)}
+                secureTextEntry={!showPwd}
+                onSubmitEditing={nextStep}
+                returnKeyType="next"
+                editable={!loading}
+              />
+              <TouchableOpacity onPress={() => setShowPwd(value => !value)} style={s.eyeBtn}>
+                <Ionicons name={showPwd ? 'eye-outline' : 'eye-off-outline'} size={16} color="#7FA5D0" />
+              </TouchableOpacity>
+            </View>
+            {errors.password ? <Text style={s.errorText}>{errors.password}</Text> : null}
+          </>
+        );
+      case 7:
+        return (
+          <>
+            <Text style={s.fieldLabel}>Confirmer le mot de passe</Text>
+            <View style={[s.inputWrap, errors.password_confirmation && s.inputErr]}>
+              <View style={s.iconBox}><Ionicons name="lock-closed-outline" size={16} color="#2E6CB8" /></View>
+              <TextInput
+                style={s.input}
+                placeholder="Retapez votre mot de passe"
+                placeholderTextColor="#A8C0E0"
+                value={form.password_confirmation}
+                onChangeText={value => update('password_confirmation', value)}
+                secureTextEntry={!showPwd2}
+                onSubmitEditing={nextStep}
+                returnKeyType="next"
+                editable={!loading}
+              />
+              <TouchableOpacity onPress={() => setShowPwd2(value => !value)} style={s.eyeBtn}>
+                <Ionicons name={showPwd2 ? 'eye-outline' : 'eye-off-outline'} size={16} color="#7FA5D0" />
+              </TouchableOpacity>
+            </View>
+            {errors.password_confirmation ? <Text style={s.errorText}>{errors.password_confirmation}</Text> : null}
+          </>
+        );
+      default:
+        return (
+          <>
+            <Text style={s.fieldLabel}>Code de parrainage / centre partenaire</Text>
+            <View style={[s.inputWrap, errors.referral_code && s.inputErr]}>
+              <View style={s.iconBox}><Ionicons name="people-outline" size={16} color="#2E6CB8" /></View>
+              <TextInput
+                style={s.input}
+                placeholder="Ex. : CFPAM-DLA"
+                placeholderTextColor="#A8C0E0"
+                value={form.referral_code}
+                onChangeText={handleCodeChange}
+                autoCapitalize="characters"
+                editable={!loading}
+              />
+              {codeChecking ? (
+                <ActivityIndicator size="small" color="#2E6CB8" style={{ marginRight: 12 }} />
+              ) : null}
+            </View>
+            {codeInfo?.valid ? (
+              <View style={s.successRow}>
+                <Ionicons name="checkmark-circle" size={15} color="#16803C" />
+                <Text style={s.successText}>{codeInfo.label}</Text>
+              </View>
+            ) : null}
+            {errors.referral_code || (codeInfo && !codeInfo.valid) ? (
+              <View style={s.errorRow}>
+                <Ionicons name="alert-circle-outline" size={13} color="#E24B4A" />
+                <Text style={s.errorText}>{errors.referral_code || codeInfo?.message}</Text>
+              </View>
+            ) : null}
+            <Text style={s.hintText}>Ce code relie votre compte à votre centre ou à votre parrain.</Text>
+          </>
+        );
+    }
+  };
 
   // ── Render principal ─────────────────────────────────────
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Fond bleu profond */}
       <LinearGradient
-        colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
+        colors={['#F7F8FA', '#F7F8FA', '#F7F8FA', '#F7F8FA']}
         start={{ x: 0.5, y: 1 }}
         end={{ x: 0.5, y: 0 }}
         style={StyleSheet.absoluteFill}
@@ -490,7 +420,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           onPress={() => step > 1 ? setStep(step - 1) : navigation.goBack()}
         >
           <View style={s.backCircle}>
-            <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={19} color="#344054" />
           </View>
         </TouchableOpacity>
 
@@ -504,49 +434,26 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         {/* Logo bleu */}
         <View style={s.headerContent}>
           <View style={s.logoRing}>
-            <LinearGradient colors={['#1A3A8F', '#2E6CB8', '#4A90D9']} style={s.logoCircle}>
-              <Ionicons name={STEPS[step - 1].icon} size={34} color="#FFFFFF" />
+            <LinearGradient colors={['#E9EDF5', '#E9EDF5', '#E9EDF5']} style={s.logoCircle}>
+              <Ionicons name="person-add-outline" size={23} color="#314B83" />
             </LinearGradient>
           </View>
           <Text style={s.headerTitle}>Inscription</Text>
-          <Text style={s.headerSub}>{STEPS[step - 1].title}</Text>
+          <Text style={s.headerSub}>Une question à la fois</Text>
         </View>
 
-        {/* ── STEPPER ── */}
-        <View style={s.stepper}>
-          {STEPS.map((st, i) => {
-            const idx    = i + 1;
-            const done   = idx < step;
-            const active = idx === step;
-            return (
-              <React.Fragment key={idx}>
-                {i > 0 && (
-                  <View style={[s.connector, done && s.connectorDone]} />
-                )}
-                {/*
-                  Or à 3% : SEULEMENT l'anneau extérieur du step actif.
-                  Tout le reste est bleu ou blanc.
-                */}
-                <View style={[s.dotRing, active && s.dotRingGold]}>
-                  <View style={[s.dot, done && s.dotDone, active && s.dotActive]}>
-                    {done
-                      ? <Ionicons name="checkmark" size={11} color="#FFFFFF" />
-                      : <Text style={[s.dotNum, active && s.dotNumActive]}>{idx}</Text>
-                    }
-                  </View>
-                </View>
-              </React.Fragment>
-            );
-          })}
+        <View style={s.progressMeta}>
+          <Text style={s.progressMessage}>
+            {step === TOTAL_STEPS
+              ? 'Dernière étape avant le code WhatsApp.'
+              : step >= 6
+                ? `C’est presque fini ! Encore ${TOTAL_STEPS - step} étape${TOTAL_STEPS - step > 1 ? 's' : ''} après celle-ci.`
+                : 'On avance tranquillement, une question à la fois.'}
+          </Text>
+          <Text style={s.progressCount}>{step}/{TOTAL_STEPS}</Text>
         </View>
-
-        {/* Labels */}
-        <View style={s.stepLabels}>
-          {STEPS.map((st, i) => (
-            <Text key={i} style={[s.stepLabel, (i + 1) === step && s.stepLabelActive]}>
-              {st.label}
-            </Text>
-          ))}
+        <View style={s.progressTrack}>
+          <View style={[s.progressFill, { width: `${(step / TOTAL_STEPS) * 100}%` }]} />
         </View>
       </View>
 
@@ -568,20 +475,18 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               <Ionicons name={STEPS[step - 1].icon} size={17} color="#2E6CB8" />
             </View>
             <View>
-              <Text style={s.sectionStep}>Étape {step} sur 3</Text>
+              <Text style={s.sectionStep}>Étape {step} sur {TOTAL_STEPS}</Text>
               <Text style={s.sectionTitle}>{STEPS[step - 1].title}</Text>
             </View>
           </View>
           <View style={s.sectionSep} />
 
-          {step === 1 && renderStep1()}
-          {step === 2 && renderStep2()}
-          {step === 3 && renderStep3()}
+          {renderCurrentStep()}
 
           {/* ── BOUTON — bleu dominant, pas d'or ── */}
           <TouchableOpacity
             style={[s.btnWrap, loading && { opacity: 0.72 }]}
-            onPress={step < 3 ? nextStep : handleRegister}
+            onPress={nextStep}
             disabled={loading}
             activeOpacity={0.85}
           >
@@ -595,10 +500,10 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                 ? <ActivityIndicator color="#FFFFFF" />
                 : <>
                     <Text style={s.btnText}>
-                      {step < 3 ? 'Continuer' : 'Créer mon compte'}
+                      {step < TOTAL_STEPS ? 'Continuer' : 'Recevoir mon code WhatsApp'}
                     </Text>
                     <Ionicons
-                      name={step < 3 ? 'arrow-forward' : 'checkmark-circle-outline'}
+                      name={step < TOTAL_STEPS ? 'arrow-forward' : 'logo-whatsapp'}
                       size={18} color="#FFFFFF"
                       style={{ marginLeft: 8 }}
                     />
@@ -626,35 +531,35 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
 //  STYLES
 // ─────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#040D24' },
+  root: { flex: 1, backgroundColor: '#F7F8FA' },
 
   /* Décors fond */
   diagLeft: {
     position: 'absolute', top: 0, left: -80, width: W * 0.55, height: H * 0.52,
-    backgroundColor: 'rgba(46,108,184,0.12)',
+    backgroundColor: 'transparent',
     transform: [{ skewX: '18deg' }], zIndex: 0,
   },
   diagRight: {
     position: 'absolute', top: 0, right: -80, width: W * 0.55, height: H * 0.52,
-    backgroundColor: 'rgba(46,108,184,0.12)',
+    backgroundColor: 'transparent',
     transform: [{ skewX: '-18deg' }], zIndex: 0,
   },
   centerBlueGlow: {
     position: 'absolute', top: H * 0.04, left: W / 2 - 110, width: 220, height: 240,
-    borderRadius: 120, backgroundColor: 'rgba(74,144,217,0.08)', zIndex: 0,
+    borderRadius: 120, backgroundColor: 'transparent', zIndex: 0,
   },
 
   /* Header */
   header: {
-    paddingTop: 52, paddingBottom: 20,
+    paddingTop: 18, paddingBottom: 12,
     alignItems: 'center', position: 'relative', zIndex: 1,
   },
-  backBtn:    { position: 'absolute', top: 52, left: 16, zIndex: 20 },
+  backBtn:    { position: 'absolute', top: 16, left: 16, zIndex: 20 },
   backCircle: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: '#F2F4F7',
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 0, borderColor: 'transparent',
   },
 
   /* Afrique filigrane */
@@ -668,61 +573,45 @@ const s = StyleSheet.create({
   },
 
   /* Logo */
-  headerContent: { alignItems: 'center', marginTop: 4, zIndex: 1 },
+  headerContent: { alignItems: 'center', marginTop: 0, zIndex: 1 },
   logoRing: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 48, height: 48, borderRadius: 24,
+    backgroundColor: 'transparent',
     alignItems: 'center', justifyContent: 'center',
-    marginBottom: 12,
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
+    marginBottom: 6,
+    borderWidth: 0, borderColor: 'transparent',
   },
   logoCircle: {
-    width: 64, height: 64, borderRadius: 32,
+    width: 36, height: 36, borderRadius: 18,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 24, fontWeight: '800', color: '#FFFFFF',
+    fontSize: 20, fontWeight: '700', color: '#172033',
     letterSpacing: 0.3, marginBottom: 3,
   },
   headerSub: {
-    fontSize: 12, color: 'rgba(255,255,255,0.50)',
-    letterSpacing: 0.2, marginBottom: 20,
+    fontSize: 12, color: '#667085',
+    letterSpacing: 0.2, marginBottom: 8,
   },
 
-  /* Stepper */
-  stepper: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  connector:     { width: 44, height: 1.5, backgroundColor: 'rgba(255,255,255,0.13)' },
-  connectorDone: { backgroundColor: '#2E6CB8' },
-
-  /* Anneau extérieur — or UNIQUEMENT sur le step actif */
-  dotRing: {
-    width: 32, height: 32, borderRadius: 16,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: 'transparent',
+  progressMeta: {
+    width: '100%', flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', paddingHorizontal: 22, marginTop: 12,
   },
-  dotRingGold: { borderColor: '#F5A623' }, /* ← seul usage de l'or dans tout le fichier */
-
-  dot: {
-    width: 26, height: 26, borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)',
+  progressMessage: { flex: 1, color: '#667085', fontSize: 12, marginRight: 12 },
+  progressCount: { color: '#314B83', fontSize: 12, fontWeight: '700' },
+  progressTrack: {
+    width: '100%', height: 4, backgroundColor: '#E8EBF0',
+    borderRadius: 2, marginTop: 8, overflow: 'hidden',
   },
-  dotActive: { backgroundColor: '#2E6CB8', borderColor: '#4A90D9' },
-  dotDone:   { backgroundColor: '#1A3A8F', borderColor: '#2E6CB8' },
-  dotNum:       { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.40)' },
-  dotNumActive: { color: '#FFFFFF' },
-
-  stepLabels: { flexDirection: 'row', gap: 30 },
-  stepLabel:       { fontSize: 10, color: 'rgba(255,255,255,0.32)', fontWeight: '600', letterSpacing: 0.4 },
-  stepLabelActive: { color: 'rgba(255,255,255,0.82)', fontWeight: '800' },
+  progressFill: { height: '100%', backgroundColor: '#2E6CB8', borderRadius: 2 },
 
   /* Carte */
   scroll: { flex: 1, zIndex: 2 },
   cardLine: {
-    height: 3, backgroundColor: '#2E6CB8',
+    height: 1, backgroundColor: '#EAECF0',
     shadowColor: '#4A90D9', shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.7, shadowRadius: 8, elevation: 6, zIndex: 2,
+    shadowOpacity: 0, shadowRadius: 0, elevation: 0, zIndex: 2,
   },
   card: {
     backgroundColor: '#FFFFFF',
@@ -817,23 +706,6 @@ const s = StyleSheet.create({
     justifyContent: 'center', gap: 5, paddingVertical: 8,
   },
   noCodeText: { fontSize: 12, color: '#7FA5D0', fontWeight: '500' },
-
-  /* Séparateur */
-  divider:      { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 18 },
-  dividerLine:  { flex: 1, height: 1, backgroundColor: '#EBF2FF' },
-  dividerLabel: { fontSize: 12, color: '#A8C0E0', fontWeight: '500' },
-
-  /* Social */
-  socialRow: { flexDirection: 'row', gap: 12, marginBottom: 4 },
-  socialBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'center', gap: 8,
-    backgroundColor: '#FFFFFF', borderRadius: 12,
-    borderWidth: 1.5, borderColor: '#D4E3F5',
-    paddingVertical: 13,
-  },
-  googleG:       { fontSize: 16, fontWeight: '800', color: '#4285F4' },
-  socialBtnText: { fontSize: 14, fontWeight: '600', color: '#0A1535' },
 
   /* Bouton principal */
   btnWrap: {

@@ -1,9 +1,9 @@
 // screens/main/DashboardScreen.tsx
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  RefreshControl, Linking, Share, Alert, Animated,
-  StatusBar, Dimensions,
+  RefreshControl, Linking, Share, Alert,
+  StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,40 +19,15 @@ import { TrialBanner } from '../../components/TrialBanner';
 import { ActivateAccountModal } from '../../components/ActivateAccountModal';
 import { FiveInstallmentsCard } from '../../components/FiveInstallmentsCard';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-
-const { width: W, height: H } = Dimensions.get('window');
+import { DashboardOnboarding } from '../../components/DashboardOnboarding';
+import { DashboardAdvertisement } from '../../components/DashboardAdvertisement';
+import { DashboardPromoVideo } from '../../components/DashboardPromoVideo';
+import { CfpamPanel } from '../../components/CfpamPanel';
 
 interface DashboardScreenProps {
   navigation: any;
   onActivatePress?: () => void;
 }
-
-const MOTIVATIONAL_QUOTES = [
-  { text: "Un voyage de mille lieues commence toujours par un premier pas", author: "Lao Tseu" },
-  { text: "L'excellence n'est pas une destination, c'est un voyage continu", author: "Brian Tracy" },
-  { text: "Le succès, c'est tomber sept fois et se relever huit", author: "Proverbe japonais" },
-  { text: "La seule limite à notre épanouissement sera notre doute", author: "Franklin D. Roosevelt" },
-  { text: "N'ayez pas peur d'échouer, ayez peur de ne pas essayer", author: "Roy T. Bennett" },
-  { text: "L'échec est le fondement de la réussite", author: "Lao Tseu" },
-  { text: "Le génie, c'est 1% d'inspiration et 99% de transpiration", author: "Thomas Edison" },
-  { text: "Le succès n'est pas final, l'échec n'est pas fatal : c'est le courage de continuer qui compte", author: "Winston Churchill" },
-  { text: "L'éducation est l'arme la plus puissante pour changer le monde", author: "Nelson Mandela" },
-  { text: "La discipline est le pont entre les objectifs et l'accomplissement", author: "Jim Rohn" },
-];
-
-// ── Silhouette Afrique (identique ProfileScreen) ────────────────────────
-const AFRICA_DOTS: [number, number][] = [
-  [3,0],[4,0],[5,0],
-  [2,1],[3,1],[4,1],[5,1],[6,1],
-  [1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],
-  [1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],
-  [2,4],[3,4],[4,4],[5,4],[6,4],[7,4],
-  [2,5],[3,5],[4,5],[5,5],[6,5],
-  [3,6],[4,6],[5,6],
-  [3,7],[4,7],[5,7],
-  [4,8],[5,8],
-  [4,9],
-];
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, onActivatePress }) => {
   const { user, refreshProfile }                                           = useAuthStore();
@@ -73,32 +48,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
 
   const [showActivateModal, setShowActivateModal] = useState(false);
   const [refreshing, setRefreshing]               = useState(false);
-  const [currentQuote, setCurrentQuote]           = useState(MOTIVATIONAL_QUOTES[0]);
-  const [pulseAnim]                               = useState(new Animated.Value(1));
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const finishOnboarding = useCallback(() => setOnboardingComplete(true), []);
 
   useEffect(() => {
     loadData();
-
-    const quoteInterval = setInterval(() => {
-      setCurrentQuote(MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)]);
-    }, 10000);
-
-    const pulseAnimation = Animated.loop(Animated.sequence([
-      Animated.timing(pulseAnim, { toValue: 1.12, duration: 900, useNativeDriver: true }),
-      Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
-    ]));
-    pulseAnimation.start();
-
-    const stopTimeout = setTimeout(() => {
-      pulseAnimation.stop();
-      Animated.timing(pulseAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
-    }, 10000);
-
-    return () => {
-      clearInterval(quoteInterval);
-      clearTimeout(stopTimeout);
-      pulseAnimation.stop();
-    };
   }, []);
 
   const loadData = async () => {
@@ -182,19 +136,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
             end={{ x: 0.5, y: 0 }}
             style={s.header}
           >
-            {/* Panneaux diagonaux */}
-            <View style={s.diagLeft} />
-            <View style={s.diagRight} />
-            {/* Halo central */}
-            <View style={s.centerGlow} />
-
-            {/* Afrique filigrane */}
-            <View style={s.africaWrap} pointerEvents="none">
-              {AFRICA_DOTS.map(([col, row], i) => (
-                <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
-              ))}
-            </View>
-
             {/* Top row : greeting + avatar */}
             <View style={s.headerTop}>
               <View style={{ flex: 1, zIndex: 1 }}>
@@ -224,24 +165,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
                 activeOpacity={0.8}
                 style={{ zIndex: 1 }}
               >
-                <Animated.View style={[s.avatarRing, { transform: [{ scale: pulseAnim }] }]}>
+                <View style={s.avatarRing}>
                   <LinearGradient
                     colors={['#1A3A8F', '#2E6CB8', '#4A90D9']}
                     style={s.avatarCircle}
                   >
                     <Text style={s.avatarText}>{initials}</Text>
                   </LinearGradient>
-                </Animated.View>
+                </View>
               </TouchableOpacity>
-            </View>
-
-            {/* Citation */}
-            <View style={s.quoteBox}>
-              <Ionicons name="chatbox-outline" size={14} color="rgba(255,255,255,0.45)" style={{ marginRight: 8, marginTop: 2 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={s.quoteText} numberOfLines={2}>"{currentQuote?.text}"</Text>
-                <Text style={s.quoteAuthor}>— {currentQuote?.author}</Text>
-              </View>
             </View>
 
             {/* Points badge cliquable */}
@@ -271,6 +203,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
                 <TrialBanner onActivatePress={handleOpenActivate} />
               </View>
             )}
+
+            <CfpamPanel onCredited={() => { fetchBalance(); syncWithServer(); }} />
+
+            <DashboardPromoVideo onPress={() => navigation.navigate('CfPamVideo')} />
 
             {/* ── SECTION : Actions rapides Wallet & Tranches ─────── */}
             <View style={s.walletRow}>
@@ -568,6 +504,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
             navigation={navigation}
           />
         )}
+        <DashboardOnboarding onFinished={finishOnboarding} />
+        <DashboardAdvertisement enabled={onboardingComplete} />
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -576,45 +514,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation, on
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#040D24' },
 
-  /* ── Header ── */
   header: {
-    paddingTop: 10,
-    paddingBottom: 20,
-    paddingHorizontal: 22,
-    position: 'relative',
+    paddingTop: 14, paddingBottom: 14, paddingHorizontal: 20,
     overflow: 'hidden',
   },
-  diagLeft: {
-    position: 'absolute', top: 0, left: -80,
-    width: W * 0.55, height: H * 0.40,
-    backgroundColor: 'rgba(46,108,184,0.12)',
-    transform: [{ skewX: '18deg' }], zIndex: 0,
-  },
-  diagRight: {
-    position: 'absolute', top: 0, right: -80,
-    width: W * 0.55, height: H * 0.40,
-    backgroundColor: 'rgba(46,108,184,0.12)',
-    transform: [{ skewX: '-18deg' }], zIndex: 0,
-  },
-  centerGlow: {
-    position: 'absolute', top: H * 0.02, left: W / 2 - 100,
-    width: 200, height: 200, borderRadius: 100,
-    backgroundColor: 'rgba(74,144,217,0.07)', zIndex: 0,
-  },
-  africaWrap: {
-    position: 'absolute', bottom: 16, right: 20,
-    width: 100, height: 100, opacity: 0.07, zIndex: 0,
-  },
-  africaDot: {
-    position: 'absolute', width: 4, height: 4,
-    borderRadius: 2, backgroundColor: '#FFFFFF',
-  },
-
-  /* Header top */
   headerTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 16,
+    alignItems: 'center',
     zIndex: 1,
   },
   greeting: {
@@ -624,8 +530,8 @@ const s = StyleSheet.create({
     marginBottom: 2,
   },
   userName: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 19,
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.3,
     marginBottom: 4,
@@ -651,36 +557,18 @@ const s = StyleSheet.create({
 
   /* Avatar */
   avatarRing: {
-    width: 64, height: 64, borderRadius: 32,
+    width: 52, height: 52, borderRadius: 26,
     backgroundColor: 'rgba(255,255,255,0.09)',
     alignItems: 'center', justifyContent: 'center',
     borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
     marginLeft: 12,
   },
   avatarCircle: {
-    width: 52, height: 52, borderRadius: 26,
+    width: 42, height: 42, borderRadius: 21,
     alignItems: 'center', justifyContent: 'center',
   },
   avatarText: {
     fontSize: 20, fontWeight: '800', color: '#FFFFFF',
-  },
-
-  /* Quote */
-  quoteBox: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12, padding: 12,
-    borderLeftWidth: 3, borderLeftColor: 'rgba(74,144,217,0.6)',
-    marginBottom: 14, zIndex: 1,
-  },
-  quoteText: {
-    fontSize: 12, color: '#FFFFFF',
-    fontStyle: 'italic', lineHeight: 17,
-    marginBottom: 4,
-  },
-  quoteAuthor: {
-    fontSize: 11, fontWeight: '700',
-    color: 'rgba(255,255,255,0.55)',
   },
 
   /* Points badge */

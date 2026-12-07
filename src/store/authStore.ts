@@ -3,7 +3,6 @@ import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { api } from '../services/api';
 import {
-  signInWithGoogle,
   signInWithApple,
   signOutFirebase,
 } from '../services/firebase';
@@ -44,6 +43,7 @@ export interface User {
   photo_url?: string;
   provider?: string;
   email_verified?: boolean;
+  whatsapp_verified?: boolean;
   account_activated?: boolean;
 }
 
@@ -66,11 +66,14 @@ interface AuthState {
   biometricEnabled: boolean;
   needsCompletion: boolean;
 
-  login: (identifier: string, password: string) => Promise<{ needsOtp?: boolean; email?: string }>;
-  loginWithGoogle: () => Promise<{ needsCompletion?: boolean }>;
+  login: (identifier: string, password: string) => Promise<{
+    needsOtp?: boolean; email?: string; needsWhatsappOtp?: boolean; telephone?: string;
+  }>;
   loginWithApple: () => Promise<{ needsCompletion?: boolean }>;
   loginWithBiometric: () => Promise<boolean>;
-  register: (data: any) => Promise<{ needsOtp?: boolean; email?: string }>;
+  register: (data: any) => Promise<{
+    needsOtp?: boolean; email?: string; needsWhatsappOtp?: boolean; telephone?: string;
+  }>;
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
   checkAuth: () => Promise<boolean>;
@@ -127,7 +130,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (data.needs_otp) {
       console.log('[AUTH] login → needs OTP, returning early');
-      return { needsOtp: true, email: data.email };
+      return data.telephone
+        ? { needsWhatsappOtp: true, telephone: data.telephone }
+        : { needsOtp: true, email: data.email };
     }
 
     await SecureStore.setItemAsync('auth_token', data.token);
@@ -155,26 +160,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (data.user.profile_chosen) await get().refreshProfile();
     return {};
-  },
-
-  // ── Google ─────────────────────────────────────────────────
-  loginWithGoogle: async () => {
-    console.log('[AUTH] loginWithGoogle → start');
-    const firebaseToken = await signInWithGoogle();
-    const response      = await api.socialLogin(firebaseToken, 'google');
-    const data          = response.data.data;
-
-    await SecureStore.setItemAsync('auth_token', data.token);
-    set({
-      user: data.user,
-      token: data.token,
-      isAuthenticated: true,
-      isLoading: false,
-      needsCompletion: data.needs_completion ?? false,
-    });
-
-    if (data.user.profile_chosen) await get().refreshProfile();
-    return { needsCompletion: data.needs_completion ?? false };
   },
 
   // ── Apple ──────────────────────────────────────────────────
@@ -245,7 +230,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (result.needs_otp) {
       console.log('[AUTH] register → needs OTP');
-      return { needsOtp: true, email: result.email };
+      return { needsWhatsappOtp: true, telephone: result.telephone };
     }
 
     await SecureStore.setItemAsync('auth_token', result.token);
@@ -303,6 +288,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         user: d.user || d,
         careerProfile: d.career_profile || null,
+        needsCompletion: d.needs_completion || d.needs_whatsapp_verification || false,
         isLoading: false,
       });
       console.log('[AUTH] loadUser → done ✓');

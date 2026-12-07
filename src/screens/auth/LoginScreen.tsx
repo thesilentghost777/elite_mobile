@@ -42,7 +42,7 @@ const AFRICA_DOTS: [number, number][] = [
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const {
-    login, loginWithGoogle, loginWithApple, loginWithBiometric,
+    login, loginWithApple, loginWithBiometric,
     biometricAvailable, biometricEnabled, initBiometric,
   } = useAuthStore();
 
@@ -84,20 +84,12 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const identifier = method === 'telephone' ? telephone.trim() : email.trim();
       const result = await login(identifier, password.trim());
+      if (result.needsWhatsappOtp && result.telephone)
+        navigation.navigate('WhatsappOtpVerification', { telephone: result.telephone });
       if (result.needsOtp && result.email)
         navigation.navigate('OtpVerification', { email: result.email });
     } catch (err: any) {
       Alert.alert('Erreur', err?.response?.data?.message || err.message || 'Identifiants incorrects');
-    } finally { setLoading(false); }
-  };
-
-  const handleGoogle = async () => {
-    if (loading) return; setLoading(true);
-    try {
-      const result = await loginWithGoogle();
-      if (result.needsCompletion) navigation.navigate('SocialProfileCompletion');
-    } catch (err: any) {
-      Alert.alert('Erreur Google', err.message || 'Connexion Google échouée');
     } finally { setLoading(false); }
   };
 
@@ -123,11 +115,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       style={s.root}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* ── FOND bleu profond (identique OTP) ── */}
       <LinearGradient
-        colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
+        colors={['#F7F8FA', '#F7F8FA', '#F7F8FA', '#F7F8FA']}
         start={{ x: 0.5, y: 1 }}
         end={{ x: 0.5, y: 0 }}
         style={StyleSheet.absoluteFill}
@@ -146,7 +138,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         {/* Bouton retour — blanc translucide comme OTP */}
         <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
           <View style={s.backCircle}>
-            <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={19} color="#344054" />
           </View>
         </TouchableOpacity>
 
@@ -164,10 +156,10 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         <View style={s.headerContent}>
           <View style={s.logoRing}>
             <LinearGradient
-              colors={['#1A3A8F', '#2E6CB8', '#4A90D9']}
+              colors={['#E9EDF5', '#E9EDF5', '#E9EDF5']}
               style={s.logoCircle}
             >
-              <Ionicons name="school" size={34} color="#FFFFFF" />
+              <Ionicons name="school" size={26} color="#314B83" />
             </LinearGradient>
           </View>
           <Text style={s.headerTitle}>Connexion</Text>
@@ -345,7 +337,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           ) : null}
 
-          <TouchableOpacity style={s.forgotRow} disabled={loading}>
+          <TouchableOpacity
+            style={s.forgotRow}
+            onPress={() => navigation.navigate('PasswordRecovery')}
+            disabled={loading}
+          >
             <Text style={s.forgotText}>Mot de passe oublié ?</Text>
           </TouchableOpacity>
 
@@ -375,21 +371,12 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
           {/* ── SÉPARATEUR ── */}
           <View style={s.divider}>
             <View style={s.dividerLine} />
-            <Text style={s.dividerLabel}>ou continuer avec</Text>
+            <Text style={s.dividerLabel}>ou avec Apple</Text>
             <View style={s.dividerLine} />
           </View>
 
-          {/* ── SOCIAL ── */}
+          {/* ── APPLE ── */}
           <View style={s.socialRow}>
-            <TouchableOpacity
-              style={s.socialBtn}
-              onPress={handleGoogle}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              <Text style={s.googleG}>G</Text>
-              <Text style={s.socialBtnText}>Google</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={s.socialBtn}
               onPress={handleApple}
@@ -425,35 +412,35 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 };
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#040D24' },
+  root: { flex: 1, backgroundColor: '#F7F8FA' },
 
   /* ── Décors fond ── */
   diagLeft: {
     position: 'absolute', top: 0, left: -80, width: W * 0.55, height: H * 0.55,
-    backgroundColor: 'rgba(46,108,184,0.12)',
+    backgroundColor: 'transparent',
     transform: [{ skewX: '18deg' }], zIndex: 0,
   },
   diagRight: {
     position: 'absolute', top: 0, right: -80, width: W * 0.55, height: H * 0.55,
-    backgroundColor: 'rgba(46,108,184,0.12)',
+    backgroundColor: 'transparent',
     transform: [{ skewX: '-18deg' }], zIndex: 0,
   },
   centerGlow: {
     position: 'absolute', top: H * 0.05, left: W / 2 - 110, width: 220, height: 240,
-    borderRadius: 120, backgroundColor: 'rgba(74,144,217,0.08)', zIndex: 0,
+    borderRadius: 120, backgroundColor: 'transparent', zIndex: 0,
   },
 
   /* ── Header ── */
   header: {
-    paddingTop: 52, paddingBottom: 28,
+    paddingTop: 20, paddingBottom: 14,
     alignItems: 'center', position: 'relative', zIndex: 1,
   },
-  backBtn:    { position: 'absolute', top: 52, left: 16, zIndex: 20 },
+  backBtn:    { position: 'absolute', top: 18, left: 16, zIndex: 20 },
   backCircle: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: '#F2F4F7',
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 0, borderColor: 'transparent',
   },
 
   /* Afrique filigrane blanc ultra-léger */
@@ -469,35 +456,35 @@ const s = StyleSheet.create({
   /* Logo */
   headerContent: { alignItems: 'center', zIndex: 1 },
   logoRing: {
-    width: 86, height: 86, borderRadius: 43,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 58, height: 58, borderRadius: 29,
+    backgroundColor: 'transparent',
     alignItems: 'center', justifyContent: 'center',
-    marginBottom: 16,
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
+    marginBottom: 8,
+    borderWidth: 0, borderColor: 'transparent',
   },
   logoCircle: {
-    width: 68, height: 68, borderRadius: 34,
+    width: 44, height: 44, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 26, fontWeight: '800', color: '#FFFFFF',
+    fontSize: 22, fontWeight: '700', color: '#172033',
     letterSpacing: 0.4, marginBottom: 5,
   },
   headerSub: {
-    fontSize: 13, color: 'rgba(255,255,255,0.50)',
+    fontSize: 13, color: '#667085',
   },
 
   /* ── Liseré bleu (identique OTP) ── */
   cardLine: {
-    height: 3, backgroundColor: '#2E6CB8',
+    height: 1, backgroundColor: '#EAECF0',
     shadowColor: '#4A90D9', shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.70, shadowRadius: 8, elevation: 6, zIndex: 2,
+    shadowOpacity: 0, shadowRadius: 0, elevation: 0, zIndex: 2,
   },
 
   /* ── Carte ── */
   card: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 22, paddingTop: 26,
+    paddingHorizontal: 22, paddingTop: 18,
     zIndex: 2,
   },
   scroll: { flex: 1, zIndex: 2 },
@@ -606,7 +593,6 @@ const s = StyleSheet.create({
     shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.18, shadowRadius: 6, elevation: 4,
   },
-  googleG:       { fontSize: 16, fontWeight: '800', color: '#4285F4' },
   socialBtnText: { fontSize: 14, fontWeight: '600', color: '#EDF3FF' },
 
   /* ── Inscription ── */

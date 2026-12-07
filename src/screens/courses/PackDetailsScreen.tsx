@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Alert, StatusBar, Dimensions,
+  ActivityIndicator, Alert, StatusBar, Dimensions, Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -205,6 +205,9 @@ export const PackDetailsScreen: React.FC<PackDetailsScreenProps> = ({ navigation
 
           {/* ── CARTE BLANCHE ── */}
           <View style={s.whiteCard}>
+            {currentPack.banner_url ? (
+              <Image source={{ uri: currentPack.banner_url }} style={s.packBanner} resizeMode="cover" />
+            ) : null}
 
             {/* Solde wallet ou statut partenaire */}
             <View style={s.section}>
@@ -481,6 +484,7 @@ const s = StyleSheet.create({
 
   cardLine: { height: 3, backgroundColor: '#2E6CB8' },
   whiteCard: { flex: 1, backgroundColor: '#fff', paddingTop: 8 },
+  packBanner: { width: '100%', height: 190, marginBottom: 8, backgroundColor: '#F2F4F7' },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
   loadingText: { fontSize: 14, color: '#7FA5D0', marginTop: 12 },
 

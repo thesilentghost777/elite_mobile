@@ -15,6 +15,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
+import { lessonVideoSource } from '../../utils/lessonVideoSource';
 import { useCourseStore } from '../../store/courseStore';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -40,6 +41,27 @@ interface LessonScreenProps {
 
 type StepKey = 1 | 2 | 3;
 
+const THEORY_READER_SCRIPT = `
+(function () {
+  if (document.getElementById('elite-theory-complete')) return true;
+  var section = document.createElement('section');
+  section.id = 'elite-theory-complete';
+  section.setAttribute('style', 'box-sizing:border-box;width:100%;padding:32px 18px 48px;background:#f8fafc;text-align:center;clear:both;');
+  var hint = document.createElement('p');
+  hint.textContent = 'Vous êtes arrivé à la fin du cours.';
+  hint.setAttribute('style', 'margin:0 0 14px;color:#475569;font:600 15px Arial,sans-serif;');
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Terminer et passer à l’explication';
+  button.setAttribute('style', 'width:100%;max-width:520px;border:0;border-radius:14px;padding:16px 20px;background:#1a3a8f;color:#fff;font:700 16px Arial,sans-serif;box-shadow:0 5px 14px rgba(26,58,143,.25);');
+  button.onclick = function () { window.ReactNativeWebView.postMessage('theory-complete'); };
+  section.appendChild(hint);
+  section.appendChild(button);
+  document.body.appendChild(section);
+  return true;
+})();
+`;
+
 export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route }) => {
   const { lessonId } = route.params;
   const { currentLesson, fetchLesson, completeLesson, fetchChapterLessons } = useCourseStore();
@@ -57,6 +79,7 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
     setCurrentStep(1);
     setShowExplanationVideo(false);
     setShowPracticeVideo(false);
+    setShowFullscreenWeb(false);
   }, [lessonId]);
 
   const handleComplete = async () => {
@@ -136,6 +159,12 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
   const goToStep = (step: StepKey) => {
     setCurrentStep(step);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const finishTheory = () => {
+    setShowFullscreenWeb(false);
+    setCurrentStep(2);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
   };
 
   const getEmbedUrl = (url?: string) => {
@@ -342,45 +371,27 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
                 </Text>
               </View>
 
-              {/* WebView intégrée */}
+              {/* Ouverture du lecteur de cours */}
               {currentLesson.url_web ? (
-                <View style={s.webViewCard}>
-                  {/* Toolbar WebView */}
-                  <View style={s.webViewToolbar}>
-                    <View style={s.urlBadge}>
-                      <Ionicons name="globe-outline" size={13} color="#2E6CB8" />
-                      <Text style={s.urlBadgeText} numberOfLines={1}>
-                        {currentLesson.url_web}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      style={s.fullscreenBtn}
-                      onPress={() => setShowFullscreenWeb(true)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="expand-outline" size={15} color="#1A3A8F" />
-                      <Text style={s.fullscreenBtnText}>Plein écran</Text>
-                    </TouchableOpacity>
+                <View style={s.theoryLaunchCard}>
+                  <View style={s.theoryLaunchIcon}>
+                    <Ionicons name="book-outline" size={30} color="#1A3A8F" />
                   </View>
-
-                  {/* Frame WebView */}
-                  <View style={s.webFrameContainer}>
-                    <WebView
-                      source={{ uri: currentLesson.url_web }}
-                      style={s.embeddedWebView}
-                      startInLoadingState
-                      renderLoading={() => (
-                        <View style={s.webLoadingOverlay}>
-                          <ActivityIndicator size="large" color="#1A3A8F" />
-                          <Text style={s.webLoadingText}>Chargement du cours...</Text>
-                        </View>
-                      )}
-                      javaScriptEnabled
-                      domStorageEnabled
-                      allowsInlineMediaPlayback
-                      scalesPageToFit
-                    />
-                  </View>
+                  <Text style={s.theoryLaunchTitle}>Cours théorique prêt</Text>
+                  <Text style={s.theoryLaunchText}>
+                    Ouvrez le cours dans le lecteur, puis utilisez le bouton Terminer placé à la fin du document.
+                  </Text>
+                  <TouchableOpacity
+                    style={s.primaryNextBtn}
+                    onPress={() => setShowFullscreenWeb(true)}
+                    activeOpacity={0.85}
+                  >
+                    <LinearGradient colors={['#1A3A8F', '#2E6CB8']} style={s.btnGradient}>
+                      <Ionicons name="book" size={18} color="#FFFFFF" />
+                      <Text style={s.primaryBtnText}>Lire le cours</Text>
+                      <Ionicons name="expand-outline" size={18} color="#FFFFFF" />
+                    </LinearGradient>
+                  </TouchableOpacity>
                 </View>
               ) : currentLesson.contenu_texte ? (
                 /* Fallback texte */
@@ -402,7 +413,7 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
               )}
 
               {/* Bouton Suivant -> Étape 2 */}
-              <View style={s.stepNavActions}>
+              {!currentLesson.url_web && <View style={s.stepNavActions}>
                 <TouchableOpacity
                   style={s.primaryNextBtn}
                   onPress={() => goToStep(2)}
@@ -418,7 +429,7 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
                     <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
                   </LinearGradient>
                 </TouchableOpacity>
-              </View>
+              </View>}
             </View>
           )}
 
@@ -443,7 +454,10 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
                 <View style={s.videoPlayerCard}>
                   {showExplanationVideo ? (
                     <WebView
-                      source={{ uri: getEmbedUrl(explanationVideoUrl) }}
+                      source={lessonVideoSource(getEmbedUrl(explanationVideoUrl))}
+                      originWhitelist={['*']}
+                      allowsInlineMediaPlayback
+                      mediaPlaybackRequiresUserAction={false}
                       style={s.videoPlayerIframe}
                       allowsFullscreenVideo
                       javaScriptEnabled
@@ -552,7 +566,10 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
                 <View style={s.videoPlayerCard}>
                   {showPracticeVideo ? (
                     <WebView
-                      source={{ uri: getEmbedUrl(practiceVideoUrl) }}
+                      source={lessonVideoSource(getEmbedUrl(practiceVideoUrl))}
+                      originWhitelist={['*']}
+                      allowsInlineMediaPlayback
+                      mediaPlaybackRequiresUserAction={false}
                       style={s.videoPlayerIframe}
                       allowsFullscreenVideo
                       javaScriptEnabled
@@ -722,6 +739,10 @@ export const LessonScreen: React.FC<LessonScreenProps> = ({ navigation, route })
               domStorageEnabled
               allowsInlineMediaPlayback
               scalesPageToFit
+              injectedJavaScript={THEORY_READER_SCRIPT}
+              onMessage={(event) => {
+                if (event.nativeEvent.data === 'theory-complete') finishTheory();
+              }}
             />
           </View>
         </Modal>
@@ -925,6 +946,22 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   webLoadingText: { fontSize: 13, color: '#1A3A8F', marginTop: 10, fontWeight: '600' },
+
+  theoryLaunchCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 16,
+    padding: 20, marginBottom: 16, alignItems: 'center',
+    shadowColor: '#1A3A8F', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08, shadowRadius: 8, elevation: 3,
+  },
+  theoryLaunchIcon: {
+    width: 62, height: 62, borderRadius: 31,
+    backgroundColor: '#EBF2FF', alignItems: 'center', justifyContent: 'center',
+    marginBottom: 12,
+  },
+  theoryLaunchTitle: { fontSize: 17, fontWeight: '800', color: '#0A1535', marginBottom: 6 },
+  theoryLaunchText: {
+    fontSize: 13, lineHeight: 19, color: '#64748B', textAlign: 'center', marginBottom: 18,
+  },
 
   /* Text fallback */
   textFallbackCard: {

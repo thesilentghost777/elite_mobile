@@ -2,8 +2,12 @@
   "expo": {
     "name": "elite2.0",
     "slug": "elite20",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "default",
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -47,8 +51,7 @@
       "expo-font",
       "expo-av",
       "@react-native-firebase/app",
-      "@react-native-firebase/auth",
-      "@react-native-google-signin/google-signin"
+      "@react-native-firebase/auth"
     ],
     "extra": {
       "eas": {

@@ -7,6 +7,7 @@ interface Category {
   slug: string;
   description?: string;
   image_url?: string;
+  banner_url?: string;
   couleur?: string;
   ordre: number;
   active: boolean;
@@ -19,6 +20,7 @@ interface Pack {
   slug: string;
   description: string;
   image_url?: string;
+  banner_url?: string;
   niveau_requis: 'BEPC' | 'Probatoire' | 'BAC' | 'Licence' | 'Master';
   durees_disponibles: string[];
   diplomes_possibles?: string[];

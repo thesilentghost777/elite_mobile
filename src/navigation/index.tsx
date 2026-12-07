@@ -10,6 +10,8 @@ import { WelcomeScreen }                  from '../screens/auth/WelcomeScreen';
 import { LoginScreen }                    from '../screens/auth/LoginScreen';
 import { RegisterScreen }                 from '../screens/auth/RegisterScreen';
 import { OtpVerificationScreen }          from '../screens/auth/Otpverificationscreen';
+import { WhatsappOtpVerificationScreen }   from '../screens/auth/WhatsappOtpVerificationScreen';
+import { PasswordRecoveryScreen }          from '../screens/auth/PasswordRecoveryScreen';
 import { SocialProfileCompletionScreen }  from '../screens/auth/Socialprofilecompletionscreen';
 
 // ── Correspondence Screens ─────────────────────────────────────
@@ -21,6 +23,7 @@ import { PathChoiceScreen }            from '../screens/correspondence/PathChoic
 import { DashboardScreen }  from '../screens/main/DashboardScreen';
 import { ProfileScreen }    from '../screens/main/ProfileScreen';
 import { RoadmapScreen }    from '../screens/main/RoadmapScreen';
+import { CfPamVideoScreen } from '../screens/main/CfPamVideoScreen';
 
 // ── Course Screens ─────────────────────────────────────────────
 import { PacksScreen }          from '../screens/courses/PacksScreen';
@@ -202,6 +205,8 @@ export const AuthNavigator = () => (
     <Stack.Screen name="Login"           component={LoginScreen} />
     <Stack.Screen name="Register"        component={RegisterScreen} />
     <Stack.Screen name="OtpVerification" component={OtpVerificationScreen} />
+    <Stack.Screen name="WhatsappOtpVerification" component={WhatsappOtpVerificationScreen} />
+    <Stack.Screen name="PasswordRecovery" component={PasswordRecoveryScreen} />
   </Stack.Navigator>
 );
 
@@ -222,20 +227,24 @@ export const CorrespondenceNavigator = ({
 
 // ── Main Navigator ─────────────────────────────────────────────
 export const MainNavigator = () => {
-  const { needsCompletion, setNeedsCompletion } = useAuthStore();
+  const { needsCompletion, setNeedsCompletion, user } = useAuthStore();
 
   return (
     <Stack.Navigator id="main-stack" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       {/* ── Si le profil social est incomplet, on bloque sur cet écran ── */}
       {needsCompletion ? (
-        <Stack.Screen name="SocialProfileCompletion" options={{ animation: 'fade' }}>
-          {(props) => (
-            <SocialProfileCompletionScreen
-              {...props}
-              onCompleted={() => setNeedsCompletion(false)}
-            />
-          )}
-        </Stack.Screen>
+        user?.telephone && user.whatsapp_verified === false ? (
+          <Stack.Screen name="WhatsappOtpVerification" component={WhatsappOtpVerificationScreen} options={{ animation: 'fade' }} />
+        ) : (
+          <Stack.Screen name="SocialProfileCompletion" options={{ animation: 'fade' }}>
+            {(props) => (
+              <SocialProfileCompletionScreen
+                {...props}
+                onCompleted={() => setNeedsCompletion(false)}
+              />
+            )}
+          </Stack.Screen>
+        )
       ) : (
         <>
           <Stack.Screen name="MainTabs" component={TabNavigator} />
@@ -245,6 +254,7 @@ export const MainNavigator = () => {
             component={ProfileScreen}
             options={{ animation: 'slide_from_bottom' }}
           />
+          <Stack.Screen name="CfPamVideo" component={CfPamVideoScreen} />
 
           <Stack.Screen name="Correspondence"          component={CorrespondenceScreen} />
           <Stack.Screen name="CorrespondenceResults"   component={CorrespondenceResultsScreen} />

@@ -17,19 +17,6 @@ const { width: W, height: H } = Dimensions.get('window');
 interface ProfileScreenProps { navigation: any; }
 interface CareerProfile { id: number; nom: string; secteur: string; description: string; }
 
-const AFRICA_DOTS: [number, number][] = [
-  [3,0],[4,0],[5,0],
-  [2,1],[3,1],[4,1],[5,1],[6,1],
-  [1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],
-  [1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],
-  [2,4],[3,4],[4,4],[5,4],[6,4],[7,4],
-  [2,5],[3,5],[4,5],[5,5],[6,5],
-  [3,6],[4,6],[5,6],
-  [3,7],[4,7],[5,7],
-  [4,8],[5,8],
-  [4,9],
-];
-
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   const { user, logout, updateUser, refreshProfile } = useAuthStore();
   const [showEditModal, setShowEditModal] = useState(false);
@@ -68,15 +55,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
       case 'presentiel': return 'Présentiel';
       case 'externe': return 'Externe';
       default: return 'Non défini';
-    }
-  };
-
-  const getPathIcon = (mode?: string) => {
-    switch (mode) {
-      case 'en_ligne': return 'laptop-outline';
-      case 'presentiel': return 'business-outline';
-      case 'externe': return 'globe-outline';
-      default: return 'help-circle-outline';
     }
   };
 
@@ -202,96 +180,62 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
-      <SafeAreaView style={s.root}>
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={[s.root, { backgroundColor: '#F7F8FA' }]}>
         <ScrollView showsVerticalScrollIndicator={false}>
 
-          {/* ── HEADER gradient bleu profond ── */}
-          <LinearGradient
-            colors={['#040D24', '#0A1535', '#0D2060', '#1A3A8F']}
-            start={{ x: 0.5, y: 1 }}
-            end={{ x: 0.5, y: 0 }}
-            style={s.header}
-          >
-            <View style={s.diagLeft} />
-            <View style={s.diagRight} />
-            <View style={s.centerGlow} />
-
-            <View style={s.africaWrap} pointerEvents="none">
-              {AFRICA_DOTS.map(([col, row], i) => (
-                <View key={i} style={[s.africaDot, { left: col * 10 + 10, top: row * 9 }]} />
-              ))}
-            </View>
-
-            <Text style={s.headerTitle}>Mon Profil</Text>
-
-            <View style={s.avatarRing}>
-              <LinearGradient colors={['#1A3A8F', '#2E6CB8', '#4A90D9']} style={s.avatarCircle}>
-                <Text style={s.avatarText}>{initials}</Text>
-              </LinearGradient>
-              <TouchableOpacity style={s.editDot} onPress={handleOpenEditModal} activeOpacity={0.7}>
-                <Ionicons name="pencil" size={12} color="#fff" />
+          <View style={s.profileHeader}>
+            <View style={s.profileNavRow}>
+              <TouchableOpacity onPress={() => navigation.goBack()} style={s.profileBack} accessibilityLabel="Retour">
+                <Ionicons name="chevron-back" size={21} color="#172033" />
+              </TouchableOpacity>
+              <Text style={s.headerTitle}>Mon profil</Text>
+              <TouchableOpacity onPress={handleOpenEditModal} style={s.profileEdit} accessibilityLabel="Modifier le profil">
+                <Ionicons name="pencil-outline" size={18} color="#344054" />
               </TouchableOpacity>
             </View>
 
-            <Text style={s.userName}>{user?.prenom} {user?.nom}</Text>
-            <Text style={s.userSub}>{user?.telephone}</Text>
-            {user?.email && <Text style={s.userEmail}>{user.email}</Text>}
-
-            <View style={s.infoPills}>
-              <View style={s.infoPill}>
-                <Ionicons name="school-outline" size={12} color="rgba(255,255,255,0.8)" />
-                <Text style={s.infoPillText}>{user?.dernier_diplome}</Text>
+            <View style={s.profileIdentity}>
+              <View style={s.avatarRing}>
+                <LinearGradient colors={['#314B83', '#5C76AB']} style={s.avatarCircle}>
+                  <Text style={s.avatarText}>{initials}</Text>
+                </LinearGradient>
               </View>
-              <View style={s.infoPill}>
-                <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.8)" />
-                <Text style={s.infoPillText}>{user?.ville}</Text>
+              <View style={s.profileIdentityText}>
+                <Text style={s.userName} numberOfLines={1}>{user?.prenom} {user?.nom}</Text>
+                <Text style={s.userSub}>{user?.telephone}</Text>
+                {user?.email ? <Text style={s.userEmail} numberOfLines={1}>{user.email}</Text> : null}
               </View>
             </View>
 
-            {(user?.ecole_partenaire || user?.partner?.nom) ? (
-              <View style={s.schoolBadge}>
-                <View style={s.schoolIconCircle}>
-                  <Ionicons name="business" size={14} color="#F5A623" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.schoolBadgeLabel}>École / Centre partenaire</Text>
-                  <Text style={s.schoolBadgeName} numberOfLines={1}>
-                    {user?.ecole_partenaire || user?.partner?.nom}
-                  </Text>
-                </View>
+            <View style={s.profileMeta}>
+              <View style={s.infoPill}>
+                <Ionicons name="school-outline" size={13} color="#667085" />
+                <Text style={s.infoPillText}>{user?.dernier_diplome || 'Études non renseignées'}</Text>
               </View>
-            ) : null}
+              <View style={s.infoPill}>
+                <Ionicons name="location-outline" size={13} color="#667085" />
+                <Text style={s.infoPillText}>{user?.ville || 'Ville non renseignée'}</Text>
+              </View>
+              <View style={s.pointsBadge}>
+                <Ionicons name="wallet-outline" size={13} color="#314B83" />
+                <Text style={s.pointsText}>{user?.solde_points || 0} points</Text>
+              </View>
+            </View>
 
+            {(user?.ecole_partenaire || user?.partner?.nom) && (
+              <Text style={s.profileDetail}>Centre partenaire · {user?.ecole_partenaire || user?.partner?.nom}</Text>
+            )}
             {user?.profile_chosen && (
-              <View style={s.careerPill}>
-                {loadingProfile ? (
-                  <ActivityIndicator size="small" color="#4A90D9" />
-                ) : careerProfile ? (
-                  <>
-                    <View style={s.careerIconBox}>
-                      <Ionicons name="briefcase" size={14} color="#4A90D9" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.careerLabel}>Profil de carrière</Text>
-                      <Text style={s.careerValue}>{careerProfile.nom}</Text>
-                    </View>
-                    {user?.parcours_mode && (
-                      <View style={s.modePill}>
-                        <Ionicons name={getPathIcon(user.parcours_mode) as any} size={11} color="#F5A623" />
-                        <Text style={s.modeText}>{getPathLabel(user.parcours_mode)}</Text>
-                      </View>
-                    )}
-                  </>
-                ) : null}
+              <View style={s.profileDetailRow}>
+                {loadingProfile
+                  ? <ActivityIndicator size="small" color="#667085" />
+                  : careerProfile
+                    ? <Text style={s.profileDetail}>Métier · {careerProfile.nom}{user?.parcours_mode ? ` · ${getPathLabel(user.parcours_mode)}` : ''}</Text>
+                    : null}
               </View>
             )}
-
-            <View style={s.pointsBadge}>
-              <Ionicons name="wallet-outline" size={14} color="#F5A623" />
-              <Text style={s.pointsText}>{user?.solde_points || 0} points</Text>
-            </View>
-          </LinearGradient>
+          </View>
 
           <View style={s.cardLine} />
 
@@ -442,7 +386,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 };
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#040D24' },
+  root: { flex: 1, backgroundColor: '#F7F8FA' },
+
+  profileHeader: {
+    backgroundColor: '#FFFFFF', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16,
+    borderBottomWidth: 1, borderBottomColor: '#EAECF0',
+  },
+  profileNavRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  profileBack: { width: 36, height: 36, alignItems: 'flex-start', justifyContent: 'center' },
+  profileEdit: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: '#F2F4F7',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  profileIdentity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  profileIdentityText: { flex: 1 },
+  profileMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  profileDetail: { color: '#667085', fontSize: 12, marginTop: 10 },
+  profileDetailRow: { flexDirection: 'row', alignItems: 'center' },
 
   header: {
     paddingTop: 56, paddingBottom: 28,
@@ -476,44 +436,44 @@ const s = StyleSheet.create({
   },
 
   headerTitle: {
-    fontSize: 13, fontWeight: '500',
-    color: 'rgba(255,255,255,0.50)', marginBottom: 16, zIndex: 1,
+    fontSize: 17, fontWeight: '700',
+    color: '#172033',
   },
   avatarRing: {
-    width: 90, height: 90, borderRadius: 45,
-    backgroundColor: 'rgba(255,255,255,0.09)',
+    width: 58, height: 58, borderRadius: 29,
+    backgroundColor: '#F2F4F7',
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.14)',
-    marginBottom: 14, zIndex: 1, position: 'relative',
+    borderWidth: 0, borderColor: 'transparent',
+    marginBottom: 0, zIndex: 1, position: 'relative',
   },
   avatarCircle: {
-    width: 72, height: 72, borderRadius: 36,
+    width: 46, height: 46, borderRadius: 23,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { fontSize: 26, fontWeight: '800', color: '#FFFFFF' },
+  avatarText: { fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
   editDot: {
     position: 'absolute', bottom: -2, right: -2,
     width: 28, height: 28, borderRadius: 14,
-    backgroundColor: '#F5A623',
+    backgroundColor: '#172033',
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2.5, borderColor: '#040D24', zIndex: 10,
+    borderWidth: 2, borderColor: '#FFFFFF', zIndex: 10,
   },
 
   userName: {
-    fontSize: 22, fontWeight: '800', color: '#FFFFFF',
-    letterSpacing: 0.3, marginBottom: 4, zIndex: 1,
+    fontSize: 17, fontWeight: '700', color: '#172033',
+    letterSpacing: 0,
   },
-  userSub: { fontSize: 12, color: 'rgba(255,255,255,0.50)', marginBottom: 2, zIndex: 1 },
-  userEmail: { fontSize: 12, color: 'rgba(255,255,255,0.40)', marginBottom: 12, zIndex: 1 },
+  userSub: { fontSize: 13, color: '#667085', marginTop: 4 },
+  userEmail: { fontSize: 12, color: '#98A2B3', marginTop: 2 },
 
-  infoPills: { flexDirection: 'row', gap: 8, marginBottom: 12, zIndex: 1 },
+  infoPills: { flexDirection: 'row', gap: 8, marginBottom: 0 },
   infoPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-    paddingHorizontal: 12, paddingVertical: 5,
-    borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: '#F2F4F7',
+    paddingHorizontal: 10, paddingVertical: 6,
+    borderRadius: 12, borderWidth: 0, borderColor: 'transparent',
   },
-  infoPillText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.80)' },
+  infoPillText: { fontSize: 11, fontWeight: '600', color: '#475467' },
 
   schoolBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -553,13 +513,13 @@ const s = StyleSheet.create({
 
   pointsBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: 'rgba(245,166,35,0.15)',
-    borderWidth: 1, borderColor: 'rgba(245,166,35,0.30)',
-    borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6, zIndex: 1,
+    backgroundColor: '#EEF2F8',
+    borderWidth: 0, borderColor: 'transparent',
+    borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6,
   },
-  pointsText: { fontSize: 13, fontWeight: '700', color: '#F5A623' },
+  pointsText: { fontSize: 12, fontWeight: '600', color: '#314B83' },
 
-  cardLine: { height: 3, backgroundColor: '#2E6CB8' },
+  cardLine: { height: 1, backgroundColor: '#EAECF0' },
 
   whiteCard: { flex: 1, backgroundColor: '#FFFFFF', paddingTop: 8 },
   menuItem: {
